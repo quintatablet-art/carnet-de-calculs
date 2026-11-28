@@ -1,0 +1,1201 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="format-detection" content="telephone=no">
+<title>Carnet de calculs</title>
+<style>
+/* Base de l'app : marges de l'encoche et de la barre du bas, pas de zoom ni de rebond */
+:root{color-scheme:light; box-sizing:border-box; padding-top:env(safe-area-inset-top, 0px); padding-bottom:env(safe-area-inset-bottom, 0px); -webkit-text-size-adjust:100%}
+body{margin:0; font-size:14px; overscroll-behavior:none; -webkit-user-select:none; user-select:none}
+input, textarea, .page-text, .share-text{-webkit-user-select:text; user-select:text}
+img{max-width:100%}
+</style>
+<style>
+/* Layout : ruban de calcul plein écran — onglets de feuilles en haut, calculs posés en colonne avec leur note à droite, pavé toujours visible en bas */
+:root{
+  --bg:#EEF1F6; --paper:#FFFFFF; --screen:#E2E7F0; --key:#FFFFFF; --key-2:#D6DDE9; --fg:#18202E; --muted:#5E6A80; --line:#D9DFEA;
+  --accent:#2F55E0; --accent-fg:#FFFFFF; --op:#DCE4FB; --op-fg:#2442B8; --danger:#C23A3A; --scrim:rgba(14,20,34,.45);
+  --shadow:0 1px 0 rgba(24,32,46,.08); --lift:0 10px 30px rgba(14,20,34,.18);
+  --f-display:-apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+  --f-ui:-apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0F1420; --paper:#161D2C; --screen:#1B2335; --key:#1E2738; --key-2:#2A3549; --fg:#E8EDF6; --muted:#8C99B2; --line:#263043;
+  --accent:#7C98FF; --accent-fg:#0B1020; --op:#22305A; --op-fg:#AFC1FF; --danger:#FF7B7B; --scrim:rgba(0,0,0,.6);
+  --shadow:0 1px 0 rgba(0,0,0,.35); --lift:0 10px 30px rgba(0,0,0,.5); color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --bg:#0F1420; --paper:#161D2C; --screen:#1B2335; --key:#1E2738; --key-2:#2A3549; --fg:#E8EDF6; --muted:#8C99B2; --line:#263043;
+  --accent:#7C98FF; --accent-fg:#0B1020; --op:#22305A; --op-fg:#AFC1FF; --danger:#FF7B7B; --scrim:rgba(0,0,0,.6);
+  --shadow:0 1px 0 rgba(0,0,0,.35); --lift:0 10px 30px rgba(0,0,0,.5); color-scheme:dark;
+}
+[hidden]{display:none !important}
+html,body{height:100%}
+body{
+  background:var(--bg); color:var(--fg); font-family:var(--f-ui);
+  padding-left:max(16px, env(safe-area-inset-left, 0px)); padding-right:max(16px, env(safe-area-inset-right, 0px));
+  padding-block:10px; box-sizing:border-box; -webkit-tap-highlight-color:transparent;
+}
+button{font-family:inherit}
+:focus-visible{outline:3px solid var(--accent); outline-offset:2px}
+.app{height:100%; max-width:560px; margin:0 auto; display:flex; flex-direction:column; gap:8px; min-height:0}
+
+/* En-tête et onglets */
+.top{position:relative; display:flex; align-items:center; justify-content:space-between; gap:8px; flex:none}
+.top h1{font:600 1.05rem var(--f-display); margin:0; color:var(--muted); letter-spacing:.01em}
+.icon-btn{background:transparent; border:0; color:var(--fg); padding:8px; cursor:pointer; border-radius:10px; display:grid; place-items:center}
+.icon-btn svg{width:26px; height:26px}
+.tabs{display:flex; overflow-x:auto; border-bottom:1px solid var(--line); scrollbar-width:none; flex:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{flex:none; background:transparent; border:0; border-bottom:3px solid transparent; padding:10px 14px 9px; font:500 16px var(--f-ui); color:var(--muted);
+  cursor:pointer; white-space:nowrap; max-width:12em; overflow:hidden; text-overflow:ellipsis}
+.tab.on{color:var(--fg); font-weight:600; border-bottom-color:var(--accent)}
+.tab.add{color:var(--op-fg); font-weight:600}
+
+/* Ruban */
+.roll{flex:1; min-height:0; overflow-y:auto; padding:0 4px}
+.entry{padding:14px 0; border-bottom:1px solid var(--line)}
+.erow{display:flex; align-items:flex-end; gap:18px}
+.tape{display:grid; grid-template-columns:1.3em max-content minmax(0,1fr); column-gap:8px; row-gap:2px; font:500 1.35rem/1.25 var(--f-display); font-variant-numeric:tabular-nums; flex:1; min-width:0}
+.tape .nl{font:500 .95rem/1.3 var(--f-ui); color:var(--muted); align-self:center; padding-left:8px; min-width:0}
+.tape .nl, .tape .lab{white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.tape .n{white-space:nowrap}
+.tape .n.w{transform:translateX(-.6em)}
+.overlay.viewer{background:var(--bg); flex-direction:column; align-items:center; overflow-y:auto;
+  padding-top:calc(env(safe-area-inset-top, 0px) + 12px); padding-bottom:calc(env(safe-area-inset-bottom, 0px) + 16px);
+  padding-left:max(16px, env(safe-area-inset-left, 0px)); padding-right:max(16px, env(safe-area-inset-right, 0px)); box-sizing:border-box}
+.page{width:100%; max-width:560px; display:flex; flex-direction:column; gap:14px}
+.page-bar{display:flex; justify-content:space-between; align-items:center; gap:8px}
+.page-kind{font-size:12px; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); font-weight:600}
+.page-num{font:600 2.2rem/1.1 var(--f-display); font-variant-numeric:tabular-nums; color:var(--accent); overflow-wrap:anywhere}
+.page-calc{font:500 1rem var(--f-display); color:var(--muted); font-variant-numeric:tabular-nums; overflow-wrap:anywhere}
+.page-text{font:400 1.15rem/1.6 var(--f-ui); color:var(--fg); overflow-wrap:anywhere; margin:0; background:var(--paper); border:1px solid var(--line); border-radius:14px; padding:16px;
+  width:100%; box-sizing:border-box; min-height:40vh; resize:vertical}
+.page-text:focus{outline:2px solid var(--accent); border-color:transparent}
+.page-text::placeholder{color:var(--muted)}
+.page-hint{font-size:13px; color:var(--muted); margin:0}
+.share-h{font:600 1.4rem var(--f-display); margin:0; overflow-wrap:anywhere}
+.share-grid{display:grid; grid-template-columns:1fr 1fr; gap:8px}
+.share-b{display:flex; align-items:center; justify-content:center; text-decoration:none; padding:14px; font-size:15px; text-align:center}
+.share-b:first-child{grid-column:1 / -1}
+.share-text{font:400 14px/1.45 ui-monospace, "SF Mono", Menlo, Consolas, "Roboto Mono", monospace; white-space:pre; overflow-x:auto; overflow-wrap:anywhere; margin:0; background:var(--paper); border:1px solid var(--line);
+  border-radius:14px; padding:14px; user-select:text; -webkit-user-select:text}
+.tape .tapl{cursor:pointer}
+.tape .ph{color:var(--accent); opacity:.7; font-weight:500; font-size:.95rem}
+.tape .lab{align-self:center; padding-left:8px}
+.tape .o{color:var(--muted); text-align:center}
+.tape .n{text-align:right; overflow-wrap:anywhere; min-width:0}
+.tape .rule{grid-column:1 / 3; height:2px; background:var(--fg); border-radius:2px; margin:5px 0 3px}
+.tape .n.res{color:var(--accent); font-weight:600}
+.tape .n.tap{cursor:pointer; border-radius:6px; padding:0 4px; margin:0 -4px; text-decoration:underline dotted var(--muted); text-decoration-thickness:1px; text-underline-offset:5px}
+.tape .n.tap:hover{background:var(--bg)}
+.tape .n.sel{background:var(--op); color:var(--op-fg); outline:2px solid var(--accent); text-decoration:none}
+.tape .n.sel .v::after{content:""; display:inline-block; width:2px; height:1em; margin-left:2px; vertical-align:-.12em; background:var(--accent); animation:blink 1s steps(1) infinite}
+.deln{margin-left:8px; width:26px; height:26px; border-radius:50%; border:0; background:var(--danger); color:var(--paper); font:600 16px/1 var(--f-ui);
+  cursor:pointer; vertical-align:.1em; display:inline-grid; place-items:center; padding:0}
+@keyframes blink{50%{opacity:0}}
+.tape .n.sub{color:var(--accent); font-weight:600}
+.tape .rule.thin{height:1px; background:var(--muted); opacity:.6; margin:3px 0 2px}
+.tape .n.tapres{cursor:pointer; border-radius:6px; padding:0 4px; margin:0 -4px}
+.tape .n.tapres.active{background:var(--op)}
+.tape .n.tapres.active::after{content:""; display:inline-block; width:2px; height:1em; margin-left:3px; vertical-align:-.12em; background:var(--accent); animation:blink 1s steps(1) infinite}
+@media (prefers-reduced-motion: reduce){.tape .n.tapres.active::after{animation:none}}
+.addn{grid-column:1 / -1; justify-self:end; background:transparent; border:1px dashed var(--accent); color:var(--accent); border-radius:8px;
+  font:600 13px var(--f-ui); padding:5px 10px; margin-top:6px; cursor:pointer}
+@media (prefers-reduced-motion: reduce){.tape .n.sel .v::after{animation:none}}
+.side{flex:none; display:flex; align-items:flex-end; justify-content:space-between; gap:8px; padding-bottom:1px}
+.lab{font:600 1.1rem/1.3 var(--f-ui); color:var(--accent); overflow-wrap:anywhere; min-width:0}
+.pen{background:transparent; border:0; color:var(--accent); padding:4px; cursor:pointer; flex:none; border-radius:8px}
+.pen svg{width:22px; height:22px; display:block}
+.entry.pending{opacity:.6}
+.entry.pending .rule{background:var(--muted)}
+.entry.pending .tag{font-size:11px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:var(--muted)}
+.edit{display:flex; flex-wrap:wrap; gap:8px; margin-top:12px}.lrow{display:flex; gap:8px; width:100%}
+.lrow .field{flex:1; min-width:0}
+.lrow .btn, #note-ok{flex:none; padding:10px 16px; font-size:15px}
+.field{font:400 16px var(--f-ui); color:var(--fg); background:var(--bg); border:1px solid var(--line); border-radius:12px; padding:10px 12px; width:100%; box-sizing:border-box}
+.field::placeholder{color:var(--muted)}
+.field:focus{outline:2px solid var(--accent); border-color:transparent}
+.btn{font:600 14px var(--f-ui); border:0; border-radius:10px; padding:9px 12px; cursor:pointer; background:var(--key-2); color:var(--fg)}
+.btn.primary{background:var(--accent); color:var(--accent-fg)}
+.btn.danger{background:transparent; color:var(--danger)}
+.txt{font:400 16px/1.5 var(--f-ui); color:var(--fg); background:transparent; border:0; padding:0; resize:none; width:100%; overflow:hidden; display:block; min-height:1.5em}
+.txt:focus{outline:none}
+.txt::placeholder{color:var(--muted)}
+.total{display:flex; justify-content:space-between; align-items:baseline; gap:12px; padding:14px 0 6px}
+.total .l{font-size:12px; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); font-weight:600}
+.total .v{font:600 1.35rem var(--f-display); font-variant-numeric:tabular-nums}
+.empty{color:var(--muted); line-height:1.5; margin:1.5rem 0; text-align:center}
+.tag-ex{font-size:10px; font-weight:600; letter-spacing:.1em; text-transform:uppercase; color:var(--op-fg); background:var(--op); border-radius:999px; padding:2px 7px}
+
+/* Barre d'affichage et pavé */
+.editing{flex:none; display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:13px; color:var(--op-fg); background:var(--op); border-radius:10px; padding:6px 6px 6px 12px}
+.editing .btn{padding:5px 10px; background:transparent; color:var(--op-fg); text-decoration:underline}
+.display{flex:none; display:flex; align-items:center; gap:12px; background:var(--screen); border-radius:14px; padding:8px 8px 8px 16px; min-height:58px; box-sizing:border-box}
+.cur{flex:1; min-width:0}
+.cur .pv{font:500 13px var(--f-display); color:var(--accent); min-height:1.2em; font-variant-numeric:tabular-nums; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.cur .big{font:500 1.65rem/1.1 var(--f-display); font-variant-numeric:tabular-nums; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.cur .big.err{color:var(--danger)}
+.note-btn{flex:none; background:var(--op); color:var(--op-fg); border:0; border-radius:999px; padding:11px 16px; font:600 15px var(--f-ui); max-width:48%;
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap; cursor:pointer}
+.note-btn.set{background:var(--accent); color:var(--accent-fg)}
+.display .field{flex:1; min-width:0; background:var(--paper)}
+.pad{flex:none; display:grid; grid-template-columns:repeat(4,1fr); gap:6px}
+.k{font:500 1.55rem var(--f-display); color:var(--fg); background:var(--key); border:0; border-radius:14px; height:clamp(46px, 7.4vh, 62px); width:100%;
+  box-shadow:var(--shadow); cursor:pointer; display:grid; place-items:center; transition:transform .08s ease, filter .08s ease; touch-action:manipulation; user-select:none; -webkit-user-select:none}
+.k:active,.k.hit{transform:scale(.95); filter:brightness(.92)}
+.k.fn{background:var(--key-2); font:600 1.2rem var(--f-ui)}
+.k.op{background:var(--op); color:var(--op-fg); font-size:1.8rem}
+.k.op.on{background:var(--accent); color:var(--accent-fg)}
+.k.eq{background:var(--accent); color:var(--accent-fg); font-size:1.9rem}
+.k svg{width:26px; height:26px}
+@media (prefers-reduced-motion: reduce){.k{transition:none}.k:active,.k.hit{transform:none}}
+
+/* Menu, tiroir, boîte de dialogue, message */
+.menu{position:absolute; right:0; top:100%; z-index:25; background:var(--paper); border-radius:14px; box-shadow:var(--lift); min-width:230px; padding:6px; display:flex; flex-direction:column}
+.menu button{text-align:left; background:transparent; border:0; padding:12px 14px; font:500 15px var(--f-ui); color:var(--fg); border-radius:10px; cursor:pointer}
+.menu button:hover{background:var(--bg)}
+.menu button.danger{color:var(--danger)}
+.overlay{position:fixed; inset:0; z-index:20; background:var(--scrim); display:flex}
+.drawer{width:min(86vw, 360px); height:100%; background:var(--bg); box-sizing:border-box; display:flex; flex-direction:column; gap:12px;
+  padding-top:calc(env(safe-area-inset-top, 0px) + 16px); padding-bottom:calc(env(safe-area-inset-bottom, 0px) + 16px);
+  padding-left:max(16px, env(safe-area-inset-left, 0px)); padding-right:16px}
+.drawer h2{font:600 1.5rem var(--f-display); margin:0}
+.sheets{list-style:none; margin:0; padding:0; overflow-y:auto; flex:1; min-height:0; background:var(--paper); border-radius:14px}
+.sheets li + li .si{border-top:1px solid var(--line)}
+.si{display:flex; justify-content:space-between; align-items:center; gap:12px; width:100%; text-align:left; background:transparent; border:0; padding:12px 14px; cursor:pointer; color:var(--fg)}
+.si.on{background:var(--op)}
+.si .nm{font:600 15px var(--f-ui); display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.si .mt{font-size:12px; color:var(--muted); display:flex; gap:6px; align-items:center; margin-top:2px}
+.si .tt{font:600 15px var(--f-display); font-variant-numeric:tabular-nums; flex:none; color:var(--accent)}
+.si > span:first-child{min-width:0}
+.center{align-items:center; justify-content:center; padding:16px}
+.dialog{background:var(--paper); border-radius:18px; padding:18px; width:100%; max-width:360px; display:flex; flex-direction:column; gap:12px; box-shadow:var(--lift)}
+.dialog h2{font:600 1.15rem var(--f-display); margin:0}
+.dialog .row{display:flex; justify-content:flex-end; gap:8px}
+.toast{position:fixed; z-index:30; left:50%; transform:translateX(-50%); top:calc(env(safe-area-inset-top, 0px) + 64px);
+  width:max-content; max-width:calc(100% - 32px); display:flex; gap:16px; align-items:center; background:var(--fg); color:var(--bg);
+  border-radius:14px; padding:12px 16px; font-size:14px; box-shadow:var(--lift)}
+.toast-undo{background:transparent; border:0; color:var(--bg); font:700 14px var(--f-ui); cursor:pointer; text-decoration:underline; padding:0}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <button class="icon-btn" id="open-drawer" aria-label="Toutes les feuilles">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    </button>
+    <h1>Carnet de calculs</h1>
+    <button class="icon-btn" id="open-menu" aria-label="Options de la feuille" aria-haspopup="true">
+      <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>
+    </button>
+    <div class="menu" id="menu" hidden>
+      <button id="m-rename">Renommer la feuille</button>
+      <button id="m-text">Ajouter une ligne de texte</button>
+      <button id="m-share">Partager la feuille</button>
+      <button id="m-copy">Copier la feuille</button>
+      <button id="m-clear" class="danger">Vider la feuille</button>
+      <button id="m-delete" class="danger">Supprimer la feuille</button>
+    </div>
+  </header>
+
+  <nav class="tabs" id="tabs" aria-label="Feuilles"></nav>
+
+  <main class="roll" id="roll" aria-live="polite"></main>
+
+  <div class="editing" id="editing" hidden><span id="editing-msg">Modification d'un calcul : appuyez sur = pour remplacer</span><span><button class="btn" id="remove-num" hidden>Supprimer ce nombre</button><button class="btn" id="cancel-edit">Annuler</button></span></div>
+
+  <div class="display" id="display">
+    <div class="cur"><div class="pv" id="pv"></div><div class="big" id="big">0</div></div>
+    <button class="note-btn" id="note-btn">Note</button>
+  </div>
+  <div class="display" id="note-bar" hidden>
+    <input class="field" id="note-input" type="text"autocomplete="off" aria-label="Note du calcul">
+    <button class="btn primary" id="note-ok">Valider</button>
+  </div>
+
+  <section class="pad" id="pad">
+    <button class="k fn" id="k-clear" data-a="clear" aria-label="Effacer">AC</button>
+    <button class="k fn" id="k-back" data-a="back" aria-label="Effacer le dernier chiffre">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 5H9l-6 7 6 7h12z"/><path d="M17 9l-6 6M11 9l6 6"/></svg>
+    </button>
+    <button class="k fn" id="k-pct" data-a="pct" aria-label="Pourcentage">%</button>
+    <button class="k op" id="k-div" data-op="÷" aria-label="Diviser">÷</button>
+    <button class="k" id="k7" data-d="7">7</button>
+    <button class="k" id="k8" data-d="8">8</button>
+    <button class="k" id="k9" data-d="9">9</button>
+    <button class="k op" id="k-mul" data-op="×" aria-label="Multiplier">×</button>
+    <button class="k" id="k4" data-d="4">4</button>
+    <button class="k" id="k5" data-d="5">5</button>
+    <button class="k" id="k6" data-d="6">6</button>
+    <button class="k op" id="k-sub" data-op="−" aria-label="Soustraire">−</button>
+    <button class="k" id="k1" data-d="1">1</button>
+    <button class="k" id="k2" data-d="2">2</button>
+    <button class="k" id="k3" data-d="3">3</button>
+    <button class="k op" id="k-add" data-op="+" aria-label="Additionner">+</button>
+    <button class="k" id="k00" data-d="00">00</button>
+    <button class="k" id="k0" data-d="0">0</button>
+    <button class="k" id="k-dot" data-a="dot" aria-label="Virgule">,</button>
+    <button class="k eq" id="k-eq" data-a="eq" aria-label="Égal">=</button>
+  </section>
+</div>
+
+<!-- Tiroir : toutes les feuilles -->
+<div class="overlay" id="drawer" hidden>
+  <aside class="drawer" aria-labelledby="drawer-title">
+    <h2 id="drawer-title">Feuilles</h2>
+    <input class="field" id="search" type="search" placeholder="Rechercher une note ou un nombre" autocomplete="off" aria-label="Rechercher">
+    <ul class="sheets" id="sheets"></ul>
+    <button class="btn primary" id="drawer-new">Nouvelle feuille</button>
+  </aside>
+</div>
+
+<!-- Renommer -->
+<div class="overlay center" id="rename" hidden>
+  <form class="dialog" id="rename-form">
+    <h2>Nom de la feuille</h2>
+    <input class="field" id="rename-input" type="text" maxlength="40" autocomplete="off" aria-label="Nom de la feuille">
+    <div class="row"><button type="button" class="btn" id="rename-cancel">Annuler</button><button type="submit" class="btn primary">Enregistrer</button></div>
+  </form>
+</div>
+
+<!-- Page : partager la feuille -->
+<div class="overlay viewer" id="share" hidden>
+  <section class="page" role="dialog" aria-modal="true" aria-labelledby="share-title">
+    <div class="page-bar">
+      <button class="btn" id="share-back">‹ Retour</button>
+    </div>
+    <h2 class="share-h" id="share-title">Partager la feuille</h2>
+    <div class="share-grid">
+      <button class="btn primary share-b" id="share-copy">Copier le texte</button>
+      <button class="btn share-b" id="share-native" hidden>Autres applis…</button>
+      <a class="btn share-b" id="share-wa" href="#" target="_blank" rel="noopener">WhatsApp</a>
+      <a class="btn share-b" id="share-tg" href="#" target="_blank" rel="noopener">Telegram</a>
+      <a class="btn share-b" id="share-sms" href="#">SMS</a>
+      <a class="btn share-b" id="share-mail" href="#">E-mail</a>
+    </div>
+    <p class="page-hint">Si un bouton n'ouvre rien, utilisez « Copier le texte » puis collez-le dans le message de votre choix.</p>
+    <div class="page-kind">Ce qui sera envoyé</div>
+    <pre class="share-text" id="share-text"></pre>
+  </section>
+</div>
+
+<!-- Page : texte en entier -->
+<div class="overlay viewer" id="viewer" hidden>
+  <section class="page" role="dialog" aria-modal="true" aria-labelledby="viewer-num">
+    <div class="page-bar">
+      <button class="btn" id="viewer-back">‹ Retour</button>
+      <button class="btn primary" id="viewer-edit">Enregistrer</button>
+    </div>
+    <div class="page-kind" id="viewer-kind"></div>
+    <div class="page-num" id="viewer-num"></div>
+    <div class="page-calc" id="viewer-calc"></div>
+    <textarea class="page-text" id="viewer-text" rows="6"aria-label="Texte" placeholder="Écrivez le texte de cette ligne…"></textarea>
+    <p class="page-hint">Les changements sont enregistrés pendant que vous écrivez.</p>
+  </section>
+</div>
+
+<div class="toast" id="toast" role="status" hidden><span id="toast-msg"></span><button class="toast-undo" id="toast-undo">Annuler</button></div>
+
+<script>
+(function(){
+  const $ = id => document.getElementById(id);
+  const PREC = {'+':1,'−':1,'×':2,'÷':2};
+  const isOp = t => typeof t === 'string' && t in PREC;
+  const round = n => parseFloat(n.toPrecision(12));
+  const NNBSP = ' ';
+  const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+
+  /* ---------- Nombres à la française ---------- */
+  function fmt(s){
+    s = String(s);
+    if (s === '') return '';
+    if (/e/i.test(s) || Math.abs(parseFloat(s)) >= 1e15) return parseFloat(s).toExponential(8).replace(/\.?0+e/, 'e').replace('e+', 'e').replace('.', ',');
+    let sign = '';
+    if (s[0] === '-'){ sign = '−'; s = s.slice(1); }
+    const [i, d] = s.split('.');
+    return sign + (i || '0').replace(/\B(?=(\d{3})+(?!\d))/g, NNBSP) + (d !== undefined ? ',' + d : '');
+  }
+  const exprPretty = s => String(s).split(' ').map(p => p in PREC ? ' ' + p + ' ' : fmt(p)).join('').trim();
+  const parseExpr = s => String(s).split(' ').map(p => p in PREC ? p : parseFloat(p));
+  function compute(list){
+    const t = list.slice();
+    if (isOp(t[t.length-1])) t.pop();
+    if (!t.length) return 0;
+    const st = [t[0]];
+    for (let i = 1; i < t.length; i += 2){
+      const op = t[i], b = t[i+1];
+      if (op === '×') st[st.length-1] *= b;
+      else if (op === '÷'){ if (b === 0) throw new Error('div0'); st[st.length-1] /= b; }
+      else st.push(op, b);
+    }
+    let r = st[0];
+    for (let i = 1; i < st.length; i += 2) r = st[i] === '+' ? r + st[i+1] : r - st[i+1];
+    return round(r);
+  }
+
+  /* ---------- Stockage dans ce navigateur ---------- */
+  const KEY = 'calc-feuilles-v4';
+  const readJSON = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch(e){ return null; } };
+  function migrate(){
+    const v3 = readJSON('calc-notes-v3');
+    if (Array.isArray(v3) && v3.length){
+      const sheets = v3.map((n, k) => {
+        const entries = [], bl = Array.isArray(n.blocks) ? n.blocks : [];
+        bl.forEach((b, i) => {
+          if (b.type === 'calc') entries.push({id:newId(), type:'calc', expr:String(b.expr), value:b.value, label:b._label || ''});
+          else if (b.text && b.text.trim()){
+            const t = b.text.trim(), nx = bl[i+1];
+            if (nx && nx.type === 'calc' && !t.includes('\n') && t.length <= 60) nx._label = t;
+            else entries.push({id:newId(), type:'text', text:t});
+          }
+        });
+        return {id:newId(), name:n.title || ('Feuille ' + (k+1)), entries, t:n.t || Date.now(), example:!!n.example};
+      });
+      return {sheets, activeId:sheets.slice().sort((a, b) => b.t - a.t)[0].id};
+    }
+    const v2 = readJSON('calc-historiques-v2');
+    if (v2 && Array.isArray(v2.histories)){
+      const sheets = v2.histories.filter(h => Array.isArray(h.entries) && h.entries.some(e => !e.example)).map(h => ({
+        id:newId(), name:h.name || 'Feuille', t:h.entries[0].t || Date.now(),
+        entries:h.entries.filter(e => !e.example).slice().reverse().map(e => ({id:newId(), type:'calc', expr:String(e.expr), value:e.value, label:e.note || ''}))
+      }));
+      if (sheets.length) return {sheets, activeId:sheets[0].id};
+    }
+    return null;
+  }
+  function sample(){
+    const now = Date.now();
+    return {activeId:'ex1', sheets:[
+      {id:'ex1', example:true, name:'Travaux cuisine', t:now, entries:[
+        {id:'e1', type:'calc', expr:'3.2 × 2.5 × 24.9', value:199.2, label:'Peinture mur du fond'},
+        {id:'e2', type:'calc', expr:'12 × 18.5', value:222, label:'Carrelage'},
+        {id:'e3', type:'calc', expr:'6 × 4.5', value:27, label:'Plinthes'},
+        {id:'e4', type:'text', text:'Demander un devis pour la pose.'}]},
+      {id:'ex2', example:true, name:'Restaurant', t:now - 86400000, entries:[
+        {id:'e5', type:'calc', expr:'148.6 ÷ 4', value:37.15, label:'Part de chacun'},
+        {id:'e6', type:'calc', expr:'37.15 + 3.7', value:40.85, label:'Avec pourboire'}]}
+    ]};
+  }
+  let store = readJSON(KEY);
+  if (!store || !Array.isArray(store.sheets) || !store.sheets.length) store = migrate() || sample();
+  store.sheets.forEach(s => { if (!Array.isArray(s.entries)) s.entries = []; });
+  if (!store.sheets.some(s => s.id === store.activeId)) store.activeId = store.sheets[0].id;
+  const sheet = () => store.sheets.find(s => s.id === store.activeId);
+  function save(){ try { localStorage.setItem(KEY, JSON.stringify(store)); } catch(e){} }
+  function touch(){ sheet().t = Date.now(); save(); }
+  const calcsOf = s => s.entries.filter(e => e.type === 'calc');
+  const totalOf = s => round(calcsOf(s).reduce((a, e) => a + e.value, 0));
+
+  /* ---------- État de la calculatrice ---------- */
+  let tokens = [], cur = '', done = false, err = false;
+  let draftLabel = '', lastId = null, editingId = null, openEditId = null, noteMode = false;
+  // Modification directe d'un nombre d'un calcul déjà posé
+  let numEdit = null; // {id, idx, buf, fresh, err, origExpr, origValue}
+
+  const currentList = () => {
+    const list = tokens.slice();
+    if (cur !== '' && cur !== '-') list.push(parseFloat(cur));
+    if (isOp(list[list.length-1])) list.pop();
+    return list;
+  };
+
+  /* ---------- Message avec « Annuler » ---------- */
+  const elToast = $('toast'), elToastMsg = $('toast-msg'), elUndo = $('toast-undo');
+  let toastTimer, undoFn = null;
+  function toast(msg, undo){
+    elToastMsg.textContent = msg; undoFn = undo || null; elUndo.hidden = !undo; elToast.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { elToast.hidden = true; undoFn = null; }, undo ? 6000 : 2500);
+  }
+  elUndo.addEventListener('click', () => { const f = undoFn; elToast.hidden = true; undoFn = null; if (f) f(); });
+
+  /* ---------- Onglets ---------- */
+  const elTabs = $('tabs');
+  function renderTabs(){
+    elTabs.textContent = '';
+    store.sheets.forEach(s => {
+      const b = el('button', 'tab' + (s.id === store.activeId ? ' on' : ''), s.name || 'Sans nom');
+      b.setAttribute('aria-current', s.id === store.activeId ? 'page' : 'false');
+      b.addEventListener('click', () => { if (s.id === store.activeId) openRename(); else switchTo(s.id); });
+      elTabs.append(b);
+    });
+    const add = el('button', 'tab add', '+ Feuille');
+    add.setAttribute('aria-label', 'Nouvelle feuille');
+    add.addEventListener('click', newSheet);
+    elTabs.append(add);
+  }
+  function switchTo(id){
+    // la calculatrice repart de zéro sur la nouvelle feuille
+    if (numEdit) finishNum(true);
+    tokens = []; cur = ''; done = false; err = false; draftLabel = '';
+    store.activeId = id; save();
+    lastId = null; editingId = null; openEditId = null; closeNote();
+    renderAll(true);
+    const on = elTabs.querySelector('.tab.on');
+    if (on) elTabs.scrollLeft = on.offsetLeft - elTabs.clientWidth / 2 + on.offsetWidth / 2;
+  }
+  function newSheet(){
+    const s = {id:newId(), name:'Feuille ' + (store.sheets.length + 1), entries:[], t:Date.now()};
+    store.sheets.push(s); save(); switchTo(s.id);
+    toast('Feuille créée. Touchez son onglet pour la renommer.');
+  }
+
+  /* ---------- Ruban ---------- */
+  const roll = $('roll');
+  // opts.id : calcul enregistré dont les nombres sont modifiables d'un toucher
+  // kind 'e' : nombre du calcul de départ ; kind 's' : nombre ajouté après le résultat
+  function numCell(text, opts, kind, idx){
+    const n = el('span', 'n w', text); // « w » : nombre écrit, décalé un peu à gauche des résultats
+    if (opts && opts.id){
+      n.classList.add('tap'); n.dataset.id = opts.id; n.dataset.k = kind; n.dataset.i = idx;
+      n.setAttribute('role', 'button'); n.tabIndex = 0; n.setAttribute('aria-label', 'Modifier le nombre ' + text);
+      if (opts.sel && opts.sel.kind === kind && opts.sel.idx === idx){
+        n.classList.add('sel'); n.textContent = '';
+        n.append(el('span', 'v', opts.selText));
+        if (opts.canRemove){
+          const x = el('button', 'deln', '×'); x.setAttribute('aria-label', 'Supprimer ce nombre');
+          n.append(x);
+        }
+      }
+    }
+    return n;
+  }
+  function resCell(text, opts, final){
+    const res = el('span', final ? 'n res' : 'n sub', text);
+    if (final && opts && opts.id){
+      res.classList.add('tapres'); res.dataset.res = opts.id;
+      res.setAttribute('role', 'button'); res.tabIndex = 0; res.setAttribute('aria-label', 'Continuer à partir du résultat ' + text);
+      if (opts.active) res.classList.add('active');
+    }
+    return res;
+  }
+  // Texte d'une ligne de nombre (3e colonne)
+  function labelCell(opts, kind, idx){
+    const key = kind + idx, txt = opts && opts.nl ? (opts.nl[key] || '') : '';
+    const selected = opts && opts.sel && opts.sel.kind === kind && opts.sel.idx === idx;
+    const c = el('span', 'nl', txt);
+    c.title = txt;
+    if (opts && opts.id){
+      if (!txt && (selected || opts.focus)){ c.textContent = '+ texte'; c.classList.add('ph'); }
+      if (txt || selected || opts.focus){
+        c.classList.add('tapl'); c.dataset.lab = opts.id; c.dataset.k = kind; c.dataset.i = idx;
+        c.setAttribute('role', 'button'); c.tabIndex = 0; c.setAttribute('aria-label', txt ? 'Modifier le texte : ' + txt : 'Ajouter un texte à ce nombre');
+      }
+    }
+    return c;
+  }
+  function tapeEl(list, resText, opts){
+    const g = el('div', 'tape');
+    let lastNum = -1;
+    list.forEach((t, i) => { if (!isOp(t)) lastNum = i; });
+    list.forEach((t, i) => {
+      if (isOp(t)){ if (i === list.length - 1){ g.append(el('span', 'o', t), el('span', 'n', ''), el('span', 'nl')); } return; }
+      g.append(el('span', 'o', i > 0 ? list[i-1] : ''), numCell(fmt(String(t)), opts, 'e', i), labelCell(opts, 'e', i));
+      // un résultat après chaque opération (le dernier est le résultat du calcul, affiché plus bas)
+      // (masqué tant qu'on n'a pas appuyé sur = : opts.hideE)
+      if (i >= 2 && i < lastNum && !(opts && opts.hideE !== undefined && i >= opts.hideE)){
+        let pv; try { pv = fmt(String(compute(list.slice(0, i + 1)))); } catch(x){ pv = '—'; }
+        g.append(el('span', 'rule thin'), el('span'), el('span', 'o', ''), el('span', 'n sub', pv), labelCell(opts, 'p', i));
+      }
+    });
+    const steps = (opts && opts.steps) || [], subs = (opts && opts.subs) || [];
+    const subText = k => subs[k] === undefined ? '—' : fmt(String(subs[k]));
+    // texte du résultat final = note du calcul (k 'L') ; résultats intermédiaires = textes 'r'
+    const resLab = () => {
+      const txt = (opts && opts.resLabel) || '';
+      const c = el('span', 'lab', txt); c.title = txt;
+      if (opts && opts.id){
+        if (!txt && opts.focus){ c.textContent = '+ note'; c.classList.add('ph'); }
+        if (txt || opts.focus){ c.classList.add('tapl'); c.dataset.lab = opts.id; c.dataset.k = 'L'; c.dataset.i = 0; c.setAttribute('role', 'button'); c.tabIndex = 0; }
+      }
+      return c;
+    };
+    // Les résultats n'apparaissent qu'après « = » : ceux qui dépendent d'une saisie en cours restent vides
+    const hideBase = !!opts && opts.hideE !== undefined;
+    const hideStep = k => !!opts && opts.hideS !== undefined && k >= opts.hideS;
+    // le trait et le résultat n'apparaissent qu'après « = »
+    if (!hideBase){
+      g.append(el('span', 'rule'), el('span'));
+      g.append(el('span', 'o', ''), resCell(steps.length ? subText(0) : resText, opts, !steps.length), steps.length ? labelCell(opts, 'r', 0) : resLab());
+    }
+    // lignes ajoutées après le résultat : « + 300 », trait, nouveau résultat
+    steps.forEach((s, k) => {
+      const last = k === steps.length - 1;
+      g.append(el('span', 'o', s.op), numCell(fmt(String(s.n)), opts, 's', k), labelCell(opts, 's', k));
+      if (!hideBase && !hideStep(k)){
+        g.append(el('span', 'rule'), el('span'));
+        g.append(el('span', 'o', ''), resCell(last ? resText : subText(k + 1), opts, last), last ? resLab() : labelCell(opts, 'r', k + 1));
+      }
+    });
+    if (opts && opts.add){
+      const b = el('button', 'addn', '+ Ajouter après le résultat'); b.dataset.add = opts.id;
+      g.append(b);
+    }
+    return g;
+  }
+  /* Calcul de départ puis lignes ajoutées appliquées une à une au résultat */
+  const stepsOf = e => Array.isArray(e.steps) ? e.steps : (e.steps = []);
+  function applyStep(v, s){
+    if (s.op === '+') return v + s.n;
+    if (s.op === '−') return v - s.n;
+    if (s.op === '×') return v * s.n;
+    if (s.n === 0) throw new Error('div0');
+    return v / s.n;
+  }
+  function subsOf(e){
+    let v = compute(parseExpr(e.expr)); const out = [v];
+    stepsOf(e).forEach(s => { v = round(applyStep(v, s)); out.push(v); });
+    return out;
+  }
+  function recalc(e){ const subs = subsOf(e); e.value = subs[subs.length - 1]; }
+  const snap = e => ({expr:e.expr, steps:JSON.parse(JSON.stringify(stepsOf(e))), value:e.value, nl:Object.assign({}, e.nl || {}), label:e.label || ''});
+  const restore = (e, st) => { e.expr = st.expr; e.steps = JSON.parse(JSON.stringify(st.steps)); e.value = st.value; e.nl = Object.assign({}, st.nl || {}); e.label = st.label || ''; };
+  // Après suppression d'un nombre, décale les textes des nombres suivants
+  function shiftNl(e, kind, idx){
+    const nl = e.nl || {}, out = {};
+    Object.keys(nl).forEach(k => {
+      const kk = k[0], i = +k.slice(1);
+      if (kind === 'e' && kk === 'p'){
+        // résultats après chaque opération : suivent les nombres du calcul
+        if (i === idx) return;
+        out['p' + (i > idx ? i - 2 : i)] = nl[k]; return;
+      }
+      if (kind === 's' && kk === 'r'){
+        // résultat intermédiaire après la ligne supprimée : il disparaît, les suivants remontent
+        if (i === idx + 1) return;
+        out['r' + (i > idx + 1 ? i - 1 : i)] = nl[k]; return;
+      }
+      if (kk !== kind){ out[k] = nl[k]; return; }
+      if (i === idx) return;
+      out[kk + (i > idx ? i - (kind === 'e' ? 2 : 1) : i)] = nl[k];
+    });
+    e.nl = out;
+  }
+  const pencil = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 17.25V21h3.75L17.8 9.94l-3.75-3.75L3 17.25zm17.7-10.2a1 1 0 0 0 0-1.42l-2.33-2.33a1 1 0 0 0-1.42 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>';
+  const fit = ta => { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; };
+
+  function entryEl(e, idx){
+    const s = sheet();
+    const wrap = el('div', 'entry'); wrap.dataset.id = e.id;
+    if (e.type === 'text'){
+      const ta = el('textarea', 'txt'); ta.rows = 1; ta.value = e.text; ta.id = 'txt-' + e.id; ta.placeholder = 'Texte…';
+      ta.setAttribute('aria-label', 'Ligne de texte');
+      ta.addEventListener('input', () => { e.text = ta.value; fit(ta); touch(); });
+      ta.addEventListener('blur', () => { if (!e.text.trim()){ s.entries = s.entries.filter(x => x !== e); save(); renderRoll(); } });
+      wrap.append(ta);
+      return wrap;
+    }
+    const row = el('div', 'erow');
+    const side = el('div', 'side');
+    const pen = el('button', 'pen'); pen.innerHTML = pencil; pen.setAttribute('aria-label', 'Modifier ce calcul ou sa note');
+    pen.addEventListener('click', () => { openEditId = openEditId === e.id ? null : e.id; renderRoll(); if (openEditId){ const f = $('label-' + e.id); if (f) f.focus(); } });
+    side.append(pen);
+    const sel = numEdit && numEdit.id === e.id ? {kind:numEdit.kind, idx:numEdit.idx} : null;
+    // Pendant la modification d'un nombre, les résultats se recalculent à chaque chiffre
+    let subs; try { subs = subsOf(e); } catch(x){ subs = []; }
+    const tape = tapeEl(parseExpr(e.expr), fmt(String(e.value)), {id:e.id, sel, selText: sel ? fmt(numEdit.buf) : '',
+      canRemove: !!sel && (sel.kind === 's' || parseExpr(e.expr).length > 1),
+      steps: stepsOf(e), subs, nl: e.nl || {}, resLabel: e.label || '',
+      // seule une ligne qu'on vient d'ajouter attend « = » pour afficher son résultat
+      hideS: sel && numEdit.added ? sel.idx : undefined,
+      focus: (numEdit && numEdit.id === e.id) || (!numEdit && done && !err && lastId === e.id),
+      active: !numEdit && done && !err && lastId === e.id,
+      add: (numEdit && numEdit.id === e.id) || (!numEdit && done && !err && lastId === e.id)});
+    const lab = tape.querySelector('.lab') || el('span');
+    row.append(tape, side);
+    wrap.append(row);
+    if (openEditId === e.id){
+      const ed = el('div', 'edit');
+      const inp = el('input', 'field'); inp.id = 'label-' + e.id; inp.type = 'text'; inp.value = e.label || '';
+      inp.placeholder = 'Note de ce calcul'; inp.setAttribute('aria-label', 'Note de ce calcul'); inp.autocomplete = 'off';
+      inp.addEventListener('input', () => { e.label = inp.value; lab.textContent = inp.value; touch(); });
+      const confirmLabel = () => { openEditId = null; renderRoll(); toast('Note enregistrée'); };
+      inp.addEventListener('keydown', ev => { if (ev.key === 'Enter'){ ev.preventDefault(); confirmLabel(); } });
+      const ok = el('button', 'btn primary', 'Valider');
+      ok.addEventListener('click', confirmLabel);
+      const lrow = el('div', 'lrow'); lrow.append(inp, ok);
+      const reuse = el('button', 'btn', 'Reprendre le résultat');
+      reuse.addEventListener('click', () => { tokens = []; cur = String(e.value); done = false; err = false; openEditId = null; renderAll(); });
+      const del = el('button', 'btn danger', 'Supprimer');
+      del.addEventListener('click', () => {
+        const i = s.entries.indexOf(e); s.entries.splice(i, 1); openEditId = null; touch(); renderRoll();
+        toast('Calcul supprimé', () => { s.entries.splice(Math.min(i, s.entries.length), 0, e); save(); renderRoll(); });
+      });
+      const addB = el('button', 'btn', 'Ajouter après le résultat');
+      addB.addEventListener('click', () => addNum(e.id));
+      ed.append(lrow, addB, reuse, del);
+      wrap.append(ed);
+    }
+    return wrap;
+  }
+
+  function renderRoll(toBottom){
+    const s = sheet();
+    roll.textContent = '';
+    if (s.example){ const p = el('p', 'empty'); p.append(el('span', 'tag-ex', 'Exemple'), document.createTextNode(' Feuille de démonstration, modifiable ou supprimable.')); roll.append(p); }
+    s.entries.forEach((e, i) => roll.append(entryEl(e, i)));
+    // calcul en cours, affiché en grisé au bas du ruban
+    const typing = !done && (tokens.length || cur !== '');
+    if (typing){
+      const list = tokens.slice(); if (cur !== '') list.push(cur === '-' ? 0 : parseFloat(cur));
+      let res = '';
+      const l = currentList();
+      if (l.length >= 3){ try { res = fmt(String(compute(l))); } catch(x){ res = '—'; } }
+      const wrap = el('div', 'entry pending');
+      const row = el('div', 'erow');
+      const side = el('div', 'side');
+      side.append(draftLabel ? el('span', 'lab', draftLabel) : el('span', 'tag', editingId ? 'Modification' : 'En cours'));
+      row.append(tapeEl(list, '', {resLabel: draftLabel, hideE: 0}), side);
+      wrap.append(row); roll.append(wrap);
+    }
+    const n = calcsOf(s).length;
+    if (n >= 2){
+      const t = el('div', 'total');
+      t.append(el('span', 'l', 'Total des ' + n + ' calculs'), el('span', 'v', fmt(String(totalOf(s)))));
+      roll.append(t);
+    }
+    if (!s.entries.length && !typing){
+      roll.append(el('p', 'empty', 'Feuille vide. Tapez un calcul sur le pavé puis =. Le bouton « Note » ajoute un libellé à côté du résultat. Ensuite, touchez un nombre du calcul pour le changer.'));
+    }
+    requestAnimationFrame(() => {
+      roll.querySelectorAll('.txt').forEach(fit);
+      if (toBottom) roll.scrollTop = roll.scrollHeight;
+    });
+  }
+
+  /* ---------- Affichage et note ---------- */
+  const elPv = $('pv'), elBig = $('big'), elClear = $('k-clear'), noteBtn = $('note-btn');
+  function renderDisplay(){
+    let big;
+    if (err) big = 'Erreur';
+    else if (cur !== '') big = fmt(cur);
+    else if (tokens.length){ const last = [...tokens].reverse().find(t => !isOp(t)); big = fmt(String(last ?? 0)); }
+    else big = '0';
+    elBig.textContent = big; elBig.classList.toggle('err', err);
+    let pv = '';
+    if (done && !err && cur !== '') pv = 'Résultat';
+    elPv.textContent = pv;
+    elClear.textContent = (!done && cur !== '') ? 'C' : 'AC';
+    const lastTok = tokens[tokens.length-1];
+    document.querySelectorAll('.k.op').forEach(b => b.classList.toggle('on', !done && cur === '' && b.dataset.op === lastTok));
+    const ctx = noteCtx(), txt = ctx.get();
+    noteBtn.textContent = txt ? txt : (numEdit ? '+ Texte' : 'Note');
+    noteBtn.classList.toggle('set', !!txt);
+    noteBtn.setAttribute('aria-label', (txt ? 'Modifier : ' + txt : ctx.ph));
+    $('editing').hidden = !editingId && !numEdit;
+    if (numEdit){
+      elBig.textContent = numEdit.err ? 'Division par zéro' : fmt(numEdit.buf);
+      elBig.classList.toggle('err', numEdit.err);
+      elPv.textContent = 'Nouveau nombre';
+      elClear.textContent = 'C';
+      document.querySelectorAll('.k.op').forEach(b => b.classList.remove('on'));
+      $('editing-msg').textContent = numEdit.added && numEdit.fresh ? 'Tapez le nombre à ajouter (+ − × ÷ pour l’opération), puis =' : 'Tapez le nouveau nombre, = pour valider, × rouge pour le supprimer';
+    } else $('editing-msg').textContent = "Modification d'un calcul : appuyez sur = pour remplacer";
+    const ent = numEdit ? entryById(numEdit.id) : null;
+    $('remove-num').hidden = !(ent && (numEdit.kind === 's' || parseExpr(ent.expr).length > 1));
+  }
+  // Après « = », la note s'applique au calcul qu'on vient de poser ; sinon au prochain
+  function noteTarget(){
+    if (done && !err && lastId && !editingId) return sheet().entries.find(e => e.id === lastId) || null;
+    return null;
+  }
+  const noteBar = $('note-bar'), noteInput = $('note-input'), display = $('display');
+  // À quoi s'applique le champ de texte : nombre sélectionné, calcul juste fait, ou prochain calcul
+  let noteKey = null; // {id, key} : texte d'un résultat intermédiaire
+  function noteCtx(){
+    if (noteKey){
+      const e = entryById(noteKey.id), key = noteKey.key;
+      if (e) return {get:() => (e.nl && e.nl[key]) || '', set:v => { e.nl = e.nl || {}; if (v) e.nl[key] = v; else delete e.nl[key]; touch(); },
+        ph:'Texte pour ce résultat (ex. Sous-total)', saved:'Texte du résultat enregistré'};
+    }
+    if (numEdit){
+      const e = entryById(numEdit.id);
+      if (e){
+        const key = numEdit.kind + numEdit.idx;
+        return {get:() => (e.nl && e.nl[key]) || '', set:v => { e.nl = e.nl || {}; if (v) e.nl[key] = v; else delete e.nl[key]; touch(); },
+          ph:'Texte pour ce nombre (ex. Largeur)', saved:'Texte du nombre enregistré'};
+      }
+    }
+    const t = noteTarget();
+    if (t) return {get:() => t.label || '', set:v => { t.label = v; touch(); }, ph:'Note du calcul qui vient d’être fait', saved:'Note enregistrée'};
+    return {get:() => draftLabel, set:v => { draftLabel = v; }, ph:'Note du prochain calcul (ex. Carrelage)', saved:'Note prête pour le prochain calcul'};
+  }
+  let noteSaved = '';
+  function openNote(){
+    const ctx = noteCtx();
+    noteInput.value = ctx.get(); noteInput.placeholder = ctx.ph; noteSaved = ctx.saved;
+    noteMode = true; display.hidden = true; noteBar.hidden = false; noteInput.focus();
+  }
+  function closeNote(){ noteMode = false; noteKey = null; noteBar.hidden = true; display.hidden = false; }
+  noteBtn.addEventListener('click', openNote);
+  noteInput.addEventListener('input', () => { noteCtx().set(noteInput.value); renderRoll(); });
+  function confirmNote(){
+    const had = noteInput.value.trim();
+    closeNote(); renderAll();
+    if (had) toast(noteSaved);
+  }
+  noteInput.addEventListener('keydown', e => {
+    if (e.key === 'Enter'){ e.preventDefault(); confirmNote(); }
+    else if (e.key === 'Escape'){ e.preventDefault(); closeNote(); renderAll(); }
+  });
+  $('note-ok').addEventListener('click', confirmNote);
+
+  /* ---------- Touches ---------- */
+  function startFresh(){ tokens = []; cur = ''; done = false; err = false; }
+  function digit(d){
+    if (done) startFresh();
+    if (cur.replace(/[^0-9]/g, '').length + d.length > 15) return;
+    if (cur === '' || cur === '0') cur = d === '00' ? '0' : d;
+    else if (cur === '-0') cur = '-' + (d === '00' ? '0' : d);
+    else cur += d;
+  }
+  function dot(){
+    if (done) startFresh();
+    if (cur === '') cur = '0';
+    if (!cur.includes('.')) cur += '.';
+  }
+  function op(o){
+    // Juste après « = » (ou après avoir touché un résultat), l'opération ajoute une ligne sous le résultat : « + 300 »
+    const le = done && !err && lastId && !editingId ? entryById(lastId) : null;
+    if (le){ addNum(lastId, o); return; }
+    if (err) startFresh();
+    if (done){ tokens = [parseFloat(cur)]; cur = ''; done = false; }
+    if (cur === '' || cur === '-'){
+      if (tokens.length && isOp(tokens[tokens.length-1])) tokens[tokens.length-1] = o;
+      else { if (!tokens.length) tokens.push(0); tokens.push(o); }
+    } else { tokens.push(parseFloat(cur)); cur = ''; tokens.push(o); }
+  }
+  function eq(){
+    if (done) return;
+    const list = currentList();
+    if (list.length < 3) return;
+    let r;
+    try { r = compute(list); }
+    catch(x){ err = true; done = true; tokens = []; cur = ''; toast('Division par zéro impossible'); return; }
+    const s = sheet(), expr = list.map(String).join(' ');
+    if (editingId){
+      const e = s.entries.find(x => x.id === editingId);
+      if (e){
+        const before = snap(e);
+        e.expr = expr; if (draftLabel.trim()) e.label = draftLabel.trim();
+        try { recalc(e); r = e.value; } catch(x){ restore(e, before); r = e.value; toast('Division par zéro impossible'); }
+      }
+      lastId = editingId; editingId = null;
+    } else {
+      const e = {id:newId(), type:'calc', expr, steps:[], value:r, label:draftLabel.trim()};
+      s.entries.push(e); lastId = e.id;
+    }
+    draftLabel = ''; tokens = []; cur = String(r); done = true; err = false; touch();
+    let seen = false;
+    try { seen = localStorage.getItem('calc-astuce-nombre') === '1'; localStorage.setItem('calc-astuce-nombre', '1'); } catch(x){}
+    if (!seen) toast('Astuce : appuyez sur + − × ÷ pour continuer ce calcul, ou touchez un nombre pour le modifier.');
+  }
+  function clear(){
+    if (!done && cur !== ''){ cur = ''; return; }
+    startFresh(); lastId = null; editingId = null;
+  }
+  function back(){
+    if (done){ startFresh(); return; }
+    if (cur !== ''){ cur = cur.slice(0, -1); if (cur === '-' || cur === '-0') cur = ''; }
+    else if (tokens.length){ tokens.pop(); const n = tokens.pop(); cur = n === undefined ? '' : String(n); }
+  }
+  function pct(){
+    if (err || cur === '' || cur === '-') return;
+    const v = parseFloat(cur), lastOp = tokens[tokens.length-1];
+    if (!done && (lastOp === '+' || lastOp === '−') && tokens.length >= 2) cur = String(round(compute(tokens) * v / 100));
+    else cur = String(round(v / 100));
+    done = false;
+  }
+  $('cancel-edit').addEventListener('click', () => {
+    if (numEdit){ cancelNum(); return; }
+    editingId = null; startFresh(); renderAll();
+  });
+
+  /* ---------- Modifier un nombre d'un calcul terminé ---------- */
+  const entryById = id => sheet().entries.find(x => x.id === id);
+  function startNum(id, kind, idx){
+    if (numEdit) finishNum(true);
+    const e = entryById(id); if (!e) return;
+    const val = kind === 's' ? stepsOf(e)[idx].n : parseExpr(e.expr)[idx];
+    numEdit = {id, kind, idx, buf:String(val), fresh:true, err:false, orig:snap(e)};
+    closeNote(); openEditId = null; renderAll();
+  }
+  const syncCur = e => { if (done && lastId === e.id) cur = String(e.value); };
+  function applyNum(){
+    const ne = numEdit, e = entryById(ne.id); if (!e){ numEdit = null; return; }
+    const before = snap(e), v = parseFloat(ne.buf) || 0;
+    if (ne.kind === 's'){
+      const st = stepsOf(e)[ne.idx]; st.n = v; if (ne.op) st.op = ne.op;
+    } else {
+      const parts = parseExpr(e.expr);
+      parts[ne.idx] = v;
+      if (ne.op && ne.idx > 0) parts[ne.idx - 1] = ne.op;
+      e.expr = parts.map(String).join(' ');
+    }
+    try { recalc(e); ne.err = false; syncCur(e); touch(); }
+    catch(x){ restore(e, before); ne.err = true; }
+  }
+  function numKey(btn){
+    const ne = numEdit, d = btn.dataset.d, o = btn.dataset.op, a = btn.dataset.a;
+    if (d){
+      const dd = d === '00' ? '0' : d;
+      if (ne.fresh || ne.buf === '0') ne.buf = dd;
+      else if (ne.buf === '-0') ne.buf = '-' + dd;
+      else if (ne.buf.replace(/[^0-9]/g, '').length + d.length <= 15) ne.buf += d;
+    }
+    else if (o){ if (ne.kind === 's' || ne.idx > 0){ ne.op = o; applyNum(); } return; }
+    else if (a === 'dot'){ if (ne.fresh) ne.buf = '0.'; else if (!ne.buf.includes('.')) ne.buf += '.'; }
+    else if (a === 'back'){ ne.buf = ne.buf.slice(0, -1); if (ne.buf === '' || ne.buf === '-') ne.buf = '0'; }
+    else if (a === 'clear'){ ne.buf = '0'; }
+    else if (a === 'pct'){ ne.buf = String(round((parseFloat(ne.buf) || 0) / 100)); }
+    else if (a === 'eq'){ finishNum(); return; }
+    ne.fresh = false;
+    applyNum();
+  }
+  // Ajoute une ligne « + 0 » sous le résultat et la sélectionne pour taper le nombre
+  function addNum(id, o){
+    o = o || '+';
+    let orig;
+    if (numEdit && numEdit.id === id){ orig = numEdit.orig; finishNum(true); }
+    else if (numEdit) finishNum(true);
+    const e = entryById(id); if (!e) return;
+    if (!orig) orig = snap(e);
+    const pre = snap(e);
+    // le texte du total reste sur l'ancien total, qui devient un résultat intermédiaire
+    if (e.label){ e.nl = e.nl || {}; e.nl['r' + stepsOf(e).length] = e.label; e.label = ''; }
+    stepsOf(e).push({op:o, n:(o === '×' || o === '÷') ? 1 : 0});
+    try { recalc(e); } catch(x){}
+    numEdit = {id, kind:'s', idx:e.steps.length - 1, buf:'0', fresh:true, err:false, orig, added:true, op:o, pre};
+    lastId = id; done = true; syncCur(e);
+    closeNote(); openEditId = null; touch(); renderAll(true);
+  }
+  function removeNum(){
+    const ne = numEdit; if (!ne) return;
+    const e = entryById(ne.id); if (!e) return;
+    const before = snap(e);
+    const wasLast = ne.kind === 's' && ne.idx === stepsOf(e).length - 1;
+    if (ne.kind === 's') stepsOf(e).splice(ne.idx, 1);
+    else {
+      const parts = parseExpr(e.expr);
+      if (parts.length <= 1) return;
+      if (ne.idx === 0) parts.splice(0, 2); else parts.splice(ne.idx - 1, 2);
+      e.expr = parts.map(String).join(' ');
+    }
+    shiftNl(e, ne.kind, ne.idx);
+    // la dernière ligne ajoutée est supprimée : l'ancien total redevient le total et reprend son texte
+    if (wasLast){ const k = 'r' + ne.idx; e.label = (e.nl || {})[k] || ''; if (e.nl) delete e.nl[k]; }
+    numEdit = null; if (noteMode) closeNote();
+    try { recalc(e); } catch(x){ restore(e, before); toast('Division par zéro impossible : nombre conservé'); }
+    syncCur(e); touch(); renderAll();
+    toast('Nombre supprimé, résultat : ' + fmt(String(e.value)), () => { restore(e, ne.orig); syncCur(e); touch(); renderAll(); });
+  }
+  $('remove-num').addEventListener('click', removeNum);
+
+  function finishNum(silent){
+    const ne = numEdit; numEdit = null;
+    if (!ne) return;
+    if (noteMode) closeNote();
+    // après la modification, le curseur revient après le résultat de ce calcul
+    if (!silent && entryById(ne.id)){ lastId = ne.id; done = true; err = false; tokens = []; cur = String(entryById(ne.id).value); }
+    // une ligne ajoutée qui n'a reçu qu'un texte garde sa place
+    if (ne.added && ne.fresh && entryById(ne.id) && (entryById(ne.id).nl || {})[ne.kind + ne.idx]) ne.fresh = false;
+    const e = entryById(ne.id);
+    if (ne.added && ne.fresh){
+      // rien n'a été tapé : on retire la ligne ajoutée
+      if (e){ restore(e, ne.pre); syncCur(e); save(); }
+      if (!silent) renderAll();
+      return;
+    }
+    if (ne.err){
+      if (e){ restore(e, ne.orig); syncCur(e); save(); }
+      toast('Division par zéro impossible : nombre non modifié');
+    } else if (!silent && e && e.value !== ne.orig.value){
+      toast('Résultat mis à jour : ' + fmt(String(e.value)), () => { restore(e, ne.orig); syncCur(e); touch(); renderAll(); });
+    }
+    if (!silent) renderAll();
+  }
+  function cancelNum(){
+    const ne = numEdit; numEdit = null;
+    const e = entryById(ne.id);
+    if (e){ restore(e, ne.orig); syncCur(e); touch(); }
+    renderAll();
+  }
+  roll.addEventListener('click', ev => {
+    const add = ev.target.closest('.addn');
+    if (add){ addNum(add.dataset.add); return; }
+    if (ev.target.closest('.deln')){ removeNum(); return; }
+    // Toucher le texte d'un nombre (ou « + texte ») ouvre le champ pour l'écrire
+    const lb = ev.target.closest('.tapl');
+    if (lb){
+      const id = lb.dataset.lab, kind = lb.dataset.k, idx = +lb.dataset.i;
+      // texte coupé par « … » : on l'ouvre en entier sur une page à part
+      if (lb.scrollWidth > lb.clientWidth + 1){ openViewer(id, kind, idx); return; }
+      editLabel(id, kind, idx);
+      return;
+    }
+    const rs = ev.target.closest('.tapres');
+    if (rs) return resTap(rs);
+    const n = ev.target.closest('.n.tap');
+    if (n) return numTap(n);
+    if (numEdit && !ev.target.closest('.pen, .edit')) finishNum();
+  });
+
+  /* ---------- Page « texte en entier » ---------- */
+  const viewer = $('viewer');
+  let viewing = null;
+  function openViewer(id, kind, idx){
+    const e = entryById(id); if (!e) return;
+    let num = '', what = '', txt = '';
+    let subs = []; try { subs = subsOf(e); } catch(x){}
+    if (kind === 'e'){ num = fmt(String(parseExpr(e.expr)[idx])); what = 'Nombre du calcul'; }
+    else if (kind === 's'){ const st = stepsOf(e)[idx] || {}; num = st.op + ' ' + fmt(String(st.n)); what = 'Nombre ajouté après le résultat'; }
+    else if (kind === 'r'){ num = fmt(String(subs[idx])); what = 'Résultat intermédiaire'; }
+    else if (kind === 'p'){ try { num = fmt(String(compute(parseExpr(e.expr).slice(0, idx + 1)))); } catch(x){ num = '—'; } what = 'Résultat intermédiaire'; }
+    else { num = fmt(String(e.value)); what = 'Total du calcul'; }
+    txt = kind === 'L' ? (e.label || '') : ((e.nl || {})[kind + idx] || '');
+    $('viewer-kind').textContent = what + ' · ' + sheet().name;
+    $('viewer-num').textContent = num;
+    $('viewer-calc').textContent = exprPretty(e.expr) + stepsOf(e).map(st => ' ' + st.op + ' ' + fmt(String(st.n))).join('') + ' = ' + fmt(String(e.value));
+    const vt = $('viewer-text');
+    vt.value = txt;
+    viewing = {id, kind, idx};
+    viewer.hidden = false;
+    vt.focus(); vt.setSelectionRange(vt.value.length, vt.value.length);
+  }
+  function closeViewer(){ viewer.hidden = true; viewing = null; renderRoll(); }
+  // Le texte se modifie directement sur cette page
+  $('viewer-text').addEventListener('input', () => {
+    const v = viewing; if (!v) return;
+    const e = entryById(v.id); if (!e) return;
+    const val = $('viewer-text').value;
+    if (v.kind === 'L') e.label = val;
+    else { e.nl = e.nl || {}; if (val.trim()) e.nl[v.kind + v.idx] = val; else delete e.nl[v.kind + v.idx]; }
+    touch();
+  });
+  $('viewer-back').addEventListener('click', closeViewer);
+  $('viewer-edit').addEventListener('click', () => { closeViewer(); toast('Texte enregistré'); });
+
+  function editLabel(id, kind, idx){
+    {
+      if (kind === 'e' || kind === 's'){
+        if (!(numEdit && numEdit.id === id && numEdit.kind === kind && numEdit.idx === idx)) startNum(id, kind, idx);
+        openNote();
+      } else {
+        if (numEdit) finishNum(true);
+        const e = entryById(id); if (!e) return;
+        closeNote();
+        if (kind === 'L'){ tokens = []; cur = String(e.value); done = true; err = false; lastId = id; editingId = null; }
+        renderAll();
+        if (kind === 'r' || kind === 'p') noteKey = {id, key:kind + idx};
+        openNote();
+      }
+      renderDisplay();
+    }
+  }
+  // Toucher un résultat le rend actif : + − × ÷ puis un nombre continue ce calcul
+  function resTap(rs){
+    if (numEdit) finishNum(true);
+    const e = entryById(rs.dataset.res); if (!e) return;
+    tokens = []; cur = String(e.value); done = true; err = false; lastId = e.id; editingId = null; openEditId = null; closeNote();
+    renderAll();
+    toast('Appuyez sur + puis un nombre pour l’ajouter à ce résultat');
+  }
+  function numTap(n){
+    const id = n.dataset.id, kind = n.dataset.k, idx = +n.dataset.i;
+    if (numEdit && numEdit.id === id && numEdit.kind === kind && numEdit.idx === idx) finishNum(); else startNum(id, kind, idx);
+  }
+  roll.addEventListener('keydown', ev => {
+    const n = ev.target.closest && ev.target.closest('.n.tap, .tapres, .tapl');
+    if (n && (ev.key === 'Enter' || ev.key === ' ')){ ev.preventDefault(); ev.stopPropagation(); n.click(); }
+  });
+
+  const actions = {clear, back, pct, dot, eq};
+  function press(btn){
+    if (numEdit){ numKey(btn); renderAll(); return; }
+    if (btn.dataset.d) digit(btn.dataset.d);
+    else if (btn.dataset.op) op(btn.dataset.op);
+    else if (btn.dataset.a) actions[btn.dataset.a]();
+    openEditId = null;
+    renderAll(true);
+  }
+  $('pad').addEventListener('click', e => { const b = e.target.closest('.k'); if (b) press(b); });
+
+  // Par défaut, le curseur se place après le résultat du dernier calcul de la feuille
+  function parkCursor(){
+    if (numEdit || editingId || err) return;
+    if (tokens.length || (!done && cur !== '')) return; // un calcul est en cours de saisie
+    if (done && lastId && entryById(lastId)) return;    // déjà après un résultat
+    const calcs = calcsOf(sheet()), last = calcs[calcs.length - 1];
+    if (!last) return;
+    lastId = last.id; done = true; tokens = []; cur = ''; // l'affichage reste à 0
+  }
+  function renderAll(toBottom){ parkCursor(); renderTabs(); renderRoll(toBottom); renderDisplay(); }
+
+  /* ---------- Menu de la feuille ---------- */
+  const menu = $('menu');
+  $('open-menu').addEventListener('click', e => { e.stopPropagation(); menu.hidden = !menu.hidden; });
+  document.addEventListener('click', e => { if (!menu.hidden && !menu.contains(e.target)) menu.hidden = true; });
+  menu.addEventListener('click', () => { menu.hidden = true; });
+  $('m-rename').addEventListener('click', openRename);
+  $('m-text').addEventListener('click', () => {
+    const e = {id:newId(), type:'text', text:''}; sheet().entries.push(e); save();
+    renderRoll(true); requestAnimationFrame(() => { const t = $('txt-' + e.id); if (t) t.focus(); });
+  });
+  // Texte de la feuille, utilisé pour copier et partager
+  // Un calcul posé en colonne, comme sur la feuille : opération, nombre aligné à droite, texte ; traits ; résultats
+  function calcTapeLines(e){
+    const nl = e.nl || {}, list = parseExpr(e.expr), steps = stepsOf(e);
+    let subs = []; try { subs = subsOf(e); } catch(x){}
+    const f = v => v === undefined ? '—' : fmt(String(v)).replace(/ /g, ' ');
+    const rows = [];
+    let lastNum = -1; list.forEach((t, i) => { if (!isOp(t)) lastNum = i; });
+    list.forEach((t, i) => {
+      if (isOp(t)) return;
+      rows.push([i > 0 ? list[i-1] : '', f(t), nl['e' + i]]);
+      if (i >= 2 && i < lastNum){
+        let pv; try { pv = compute(list.slice(0, i + 1)); } catch(x){}
+        rows.push('thin', ['', f(pv), nl['p' + i]]);
+      }
+    });
+    rows.push('rule', ['', f(subs[0]), steps.length ? nl.r0 : e.label]);
+    steps.forEach((st, k) => {
+      const last = k === steps.length - 1;
+      rows.push([st.op, f(st.n), nl['s' + k]], 'rule', ['', f(subs[k + 1]), last ? e.label : nl['r' + (k + 1)]]);
+    });
+    const w = Math.max(...rows.filter(Array.isArray).map(r => r[1].length));
+    return rows.map(r => {
+      if (r === 'thin') return '  ' + '-'.repeat(w);
+      if (r === 'rule') return '  ' + '─'.repeat(w);
+      const txt = r[2] ? '   ' + String(r[2]).replace(/\s*\n\s*/g, ' ') : '';
+      return (r[0] || ' ') + ' ' + r[1].padStart(w) + txt;
+    });
+  }
+  function sheetText(s){
+    const lines = [s.name, ''];
+    s.entries.forEach(e => {
+      if (e.type === 'text'){ if (e.text.trim()) lines.push(e.text.trim(), ''); return; }
+      lines.push(...calcTapeLines(e), '');
+    });
+    if (calcsOf(s).length >= 2) lines.push('Total : ' + fmt(String(totalOf(s))).replace(/ /g, ' '));
+    return lines.join('\n').trim();
+  }
+  function copyText(txt, okMsg){
+    const fallback = () => {
+      const ta = document.createElement('textarea'); ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.append(ta); ta.select(); let ok = false;
+      try { ok = document.execCommand('copy'); } catch(x){}
+      ta.remove();
+      if (ok) toast(okMsg);
+      else { const p = $('share-text'); if (p && !shareBox.hidden){ const r = document.createRange(); r.selectNodeContents(p); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); }
+        toast('Copie automatique impossible ici : le texte est sélectionné, copiez-le avec votre téléphone'); }
+    };
+    try { navigator.clipboard.writeText(txt).then(() => toast(okMsg), fallback); } catch(x){ fallback(); }
+  }
+  $('m-copy').addEventListener('click', () => copyText(sheetText(sheet()), 'Feuille copiée, prête à coller'));
+
+  /* ---------- Partager la feuille ---------- */
+  const shareBox = $('share');
+  function openShare(){
+    const s = sheet(), txt = sheetText(s);
+    $('share-title').textContent = 'Partager « ' + s.name + ' »';
+    $('share-text').textContent = txt;
+    const enc = encodeURIComponent(txt);
+    // WhatsApp affiche le texte entre ``` en police à chasse fixe : les colonnes restent alignées
+    $('share-wa').href = 'https://api.whatsapp.com/send?text=' + encodeURIComponent('```' + txt + '```');
+    $('share-tg').href = 'https://t.me/share/url?url=' + encodeURIComponent(' ') + '&text=' + enc;
+    $('share-mail').href = 'mailto:?subject=' + encodeURIComponent(s.name) + '&body=' + enc;
+    $('share-sms').href = 'sms:?&body=' + enc;
+    $('share-native').hidden = !navigator.share;
+    shareBox.hidden = false; $('share-back').focus();
+  }
+  $('m-share').addEventListener('click', openShare);
+  $('share-back').addEventListener('click', () => { shareBox.hidden = true; });
+  $('share-copy').addEventListener('click', () => copyText(sheetText(sheet()), 'Feuille copiée : collez-la dans un message'));
+  $('share-native').addEventListener('click', () => {
+    const s = sheet();
+    try {
+      navigator.share({title:s.name, text:sheetText(s)}).catch(err => {
+        if (err && err.name !== 'AbortError') toast('Ce partage ne marche pas ici : utilisez « Copier le texte » ou une des applis');
+      });
+    } catch(x){ toast('Ce partage ne marche pas ici : utilisez « Copier le texte » ou une des applis'); }
+  });
+  $('m-clear').addEventListener('click', () => {
+    const s = sheet(), old = s.entries; s.entries = []; touch(); lastId = null; renderAll();
+    toast('Feuille vidée', () => { s.entries = old; save(); renderAll(true); });
+  });
+  $('m-delete').addEventListener('click', () => {
+    const s = sheet(), i = store.sheets.indexOf(s);
+    store.sheets.splice(i, 1);
+    if (!store.sheets.length) store.sheets.push({id:newId(), name:'Feuille 1', entries:[], t:Date.now()});
+    save(); switchTo(store.sheets[Math.max(0, i - 1)].id);
+    toast('« ' + s.name + ' » supprimée', () => { store.sheets.splice(Math.min(i, store.sheets.length), 0, s); save(); switchTo(s.id); });
+  });
+
+  /* ---------- Renommer ---------- */
+  const renameBox = $('rename'), renameInput = $('rename-input');
+  function openRename(){ renameInput.value = sheet().name; renameBox.hidden = false; renameInput.focus(); renameInput.select(); }
+  $('rename-form').addEventListener('submit', e => {
+    e.preventDefault();
+    sheet().name = renameInput.value.trim() || 'Sans nom'; save(); renameBox.hidden = true; renderTabs(); renderDrawer();
+  });
+  $('rename-cancel').addEventListener('click', () => { renameBox.hidden = true; });
+  renameBox.addEventListener('click', e => { if (e.target === renameBox) renameBox.hidden = true; });
+
+  /* ---------- Tiroir : toutes les feuilles ---------- */
+  const drawer = $('drawer'), elSheets = $('sheets'), elSearch = $('search');
+  const dayFmt = new Intl.DateTimeFormat('fr-FR', {day:'numeric', month:'short'});
+  const timeFmt = new Intl.DateTimeFormat('fr-FR', {hour:'2-digit', minute:'2-digit'});
+  const when = t => new Date(t).toDateString() === new Date().toDateString() ? timeFmt.format(t) : dayFmt.format(t);
+  function renderDrawer(){
+    const q = elSearch.value.trim().toLowerCase();
+    const hay = s => (s.name + ' ' + s.entries.map(e => e.type === 'text' ? e.text : e.label + ' ' + e.value + ' ' + fmt(String(e.value))).join(' ')).toLowerCase();
+    const list = store.sheets.slice().sort((a, b) => b.t - a.t).filter(s => !q || hay(s).includes(q));
+    elSheets.textContent = '';
+    list.forEach(s => {
+      const li = el('li');
+      const b = el('button', 'si' + (s.id === store.activeId ? ' on' : ''));
+      const left = el('span');
+      left.append(el('span', 'nm', s.name || 'Sans nom'));
+      const mt = el('span', 'mt');
+      const n = calcsOf(s).length;
+      mt.append(el('span', null, when(s.t) + ' · ' + n + (n > 1 ? ' calculs' : ' calcul')));
+      if (s.example) mt.append(el('span', 'tag-ex', 'Exemple'));
+      left.append(mt);
+      b.append(left);
+      if (n) b.append(el('span', 'tt', fmt(String(totalOf(s)))));
+      b.addEventListener('click', () => { drawer.hidden = true; switchTo(s.id); });
+      li.append(b); elSheets.append(li);
+    });
+    if (!list.length){ const li = el('li'); li.append(el('p', 'empty', 'Aucune feuille ne correspond.')); elSheets.append(li); }
+  }
+  $('open-drawer').addEventListener('click', () => { elSearch.value = ''; renderDrawer(); drawer.hidden = false; });
+  drawer.addEventListener('click', e => { if (e.target === drawer) drawer.hidden = true; });
+  elSearch.addEventListener('input', renderDrawer);
+  $('drawer-new').addEventListener('click', () => { drawer.hidden = true; newSheet(); });
+
+  /* ---------- Clavier physique ---------- */
+  const keymap = {'+':'k-add','-':'k-sub','*':'k-mul','x':'k-mul','/':'k-div','=':'k-eq','Enter':'k-eq',
+    'Backspace':'k-back','Delete':'k-clear','Escape':'k-clear','%':'k-pct',',':'k-dot','.':'k-dot'};
+  document.addEventListener('keydown', e => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!drawer.hidden || !renameBox.hidden || !menu.hidden || !viewer.hidden || !shareBox.hidden){
+      if (e.key === 'Escape'){ drawer.hidden = true; renameBox.hidden = true; menu.hidden = true; shareBox.hidden = true; if (!viewer.hidden) closeViewer(); }
+      return;
+    }
+    if (e.target.matches && e.target.matches('input, textarea')) return;
+    const id = /^[0-9]$/.test(e.key) ? 'k' + e.key : keymap[e.key];
+    if (!id) return;
+    e.preventDefault();
+    const b = $(id); press(b);
+    b.classList.add('hit'); setTimeout(() => b.classList.remove('hit'), 110);
+  });
+
+  renderAll(true);
+})();
+</script>
+</body>
+</html>

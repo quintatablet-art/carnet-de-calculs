@@ -1,0 +1,10 @@
+{
+  "appId": "com.carnetdecalculs.app",
+  "appName": "Carnet de calculs",
+  "webDir": "www",
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#EEF1F6",
+    "scrollEnabled": false
+  }
+}

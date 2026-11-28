@@ -1,0 +1,51 @@
+# Fabrication de l'app iPhone sur les Mac de Codemagic, puis envoi sur App Store Connect (TestFlight).
+# À modifier avant le premier lancement : les 3 lignes marquées « À REMPLIR ».
+workflows:
+  ios-app-store:
+    name: Carnet de calculs - App Store
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    integrations:
+      app_store_connect: Cle App Store        # À REMPLIR : le nom donné à la clé API dans Codemagic
+    environment:
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.carnetdecalculs.app   # doit être identique à appId dans capacitor.config.json
+      vars:
+        XCODE_WORKSPACE: ios/App/App.xcworkspace
+        XCODE_SCHEME: App
+        APP_STORE_APPLE_ID: 0000000000        # À REMPLIR : « Apple ID » de l'app (App Store Connect > Informations sur l'app)
+      node: 20
+      xcode: latest
+      cocoapods: default
+    scripts:
+      - name: Installer les outils
+        script: npm install
+      - name: Créer le projet iPhone
+        script: |
+          if [ ! -d ios ]; then npx cap add ios; fi
+      - name: Icône et écran de démarrage
+        script: npm run assets
+      - name: Copier la page dans l'app
+        script: npx cap sync ios
+      - name: Langue française et nom affiché
+        script: |
+          PLIST=ios/App/App/Info.plist
+          /usr/libexec/PlistBuddy -c "Set :CFBundleDevelopmentRegion fr" "$PLIST" || true
+          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName Carnet de calculs" "$PLIST" || /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string Carnet de calculs" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Add :ITSAppUsesNonExemptEncryption bool false" "$PLIST" || true
+      - name: Signature Apple
+        script: xcode-project use-profiles
+      - name: Numéro de version
+        script: |
+          cd ios/App
+          DERNIER=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID" || echo 0)
+          agvtool new-version -all $((DERNIER + 1))
+      - name: Fabriquer l'app
+        script: xcode-project build-ipa --workspace "$XCODE_WORKSPACE" --scheme "$XCODE_SCHEME"
+    artifacts:
+      - build/ios/ipa/*.ipa
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true

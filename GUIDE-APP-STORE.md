@@ -34,7 +34,7 @@ et l'envoie à Apple ; toi, tu fais tout depuis ton PC et ton iPhone.
 
 ## Étape 2 – Publier la page de confidentialité
 
-1. Ouvre `docs/confidentialite.html` et remplace « votre adresse e-mail ici » par ton adresse
+1. (Fait) L'adresse de contact est déjà sur la page.
    de contact (sur GitHub : clique sur le fichier, puis le crayon ✏️).
 2. Dans le dépôt : **Settings → Pages → Branch : main, dossier /docs → Save**.
 3. Quelques minutes plus tard, la page est en ligne à :

@@ -5,7 +5,7 @@
   "description": "Carnet de calculs : calculatrice à ruban avec feuilles, notes et partage",
   "scripts": {
     "sync": "cap sync ios",
-    "assets": "capacitor-assets generate --ios --iconBackgroundColor #2F55E0 --splashBackgroundColor #EEF1F6 --splashBackgroundColorDark #0F1420"
+    "assets": "capacitor-assets generate --ios --iconBackgroundColor '#2F55E0' --splashBackgroundColor '#EEF1F6' --splashBackgroundColorDark '#0F1420'"
   },
   "dependencies": {
     "@capacitor/core": "6.1.2",

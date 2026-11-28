@@ -1,12 +1,62 @@
-# Fabrication de l'app iPhone sur les Mac de Codemagic, puis envoi sur App Store Connect (TestFlight).
-# À modifier avant le premier lancement : les 3 lignes marquées « À REMPLIR ».
+# Fabrication de l'app iPhone sur les Mac de Codemagic.
+# Deux recettes :
+# - « Essai (sans compte Apple) » : vérifie que l'app se construit, sans signature ni envoi. Utilisable tout de suite.
+# - « Carnet de calculs - App Store » : fabrique, signe et envoie sur App Store Connect (TestFlight).
+#   Avant de la lancer, remplir les 2 lignes marquées « À REMPLIR ».
+
+definitions:
+  scripts:
+    - &outils
+      name: Installer les outils
+      script: npm install
+    - &projet
+      name: Créer le projet iPhone
+      script: |
+        if [ ! -d ios ]; then npx cap add ios; fi
+    - &images
+      name: Icône et écran de démarrage
+      script: npm run assets
+    - &copie
+      name: Copier la page dans l'app
+      script: npx cap sync ios
+    - &reglages
+      name: iPhone uniquement, langue française et nom affiché
+      script: |
+        # iPhone seulement (pas d'iPad) : Apple ne demandera pas de captures d'écran d'iPad
+        sed -i '' 's/TARGETED_DEVICE_FAMILY = "1,2";/TARGETED_DEVICE_FAMILY = 1;/g' ios/App/App.xcodeproj/project.pbxproj
+        PLIST=ios/App/App/Info.plist
+        /usr/libexec/PlistBuddy -c "Set :CFBundleDevelopmentRegion fr" "$PLIST" || true
+        /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName Carnet de calculs" "$PLIST" || /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string Carnet de calculs" "$PLIST"
+        /usr/libexec/PlistBuddy -c "Add :ITSAppUsesNonExemptEncryption bool false" "$PLIST" || true
+
 workflows:
+  ios-essai:
+    name: Essai (sans compte Apple)
+    instance_type: mac_mini_m2
+    max_build_duration: 45
+    environment:
+      node: 20
+      xcode: latest
+      cocoapods: default
+    scripts:
+      - *outils
+      - *projet
+      - *images
+      - *copie
+      - *reglages
+      - name: Construire l'app (simulateur, sans signature)
+        script: |
+          xcodebuild -workspace ios/App/App.xcworkspace -scheme App -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO -quiet build
+          echo "L'app se construit correctement."
+
   ios-app-store:
     name: Carnet de calculs - App Store
     instance_type: mac_mini_m2
     max_build_duration: 60
     integrations:
-      app_store_connect: Cle App Store        # À REMPLIR : le nom donné à la clé API dans Codemagic
+      app_store_connect: Cle App Store        # À REMPLIR si besoin : le nom donné à la clé API dans Codemagic
     environment:
       ios_signing:
         distribution_type: app_store
@@ -19,21 +69,11 @@ workflows:
       xcode: latest
       cocoapods: default
     scripts:
-      - name: Installer les outils
-        script: npm install
-      - name: Créer le projet iPhone
-        script: |
-          if [ ! -d ios ]; then npx cap add ios; fi
-      - name: Icône et écran de démarrage
-        script: npm run assets
-      - name: Copier la page dans l'app
-        script: npx cap sync ios
-      - name: Langue française et nom affiché
-        script: |
-          PLIST=ios/App/App/Info.plist
-          /usr/libexec/PlistBuddy -c "Set :CFBundleDevelopmentRegion fr" "$PLIST" || true
-          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName Carnet de calculs" "$PLIST" || /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string Carnet de calculs" "$PLIST"
-          /usr/libexec/PlistBuddy -c "Add :ITSAppUsesNonExemptEncryption bool false" "$PLIST" || true
+      - *outils
+      - *projet
+      - *images
+      - *copie
+      - *reglages
       - name: Signature Apple
         script: xcode-project use-profiles
       - name: Numéro de version

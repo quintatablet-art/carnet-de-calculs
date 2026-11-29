@@ -693,7 +693,7 @@ button{font-family:inherit}
       elPv.textContent = 'Nouveau nombre';
       elClear.textContent = 'C';
       document.querySelectorAll('.k.op').forEach(b => b.classList.remove('on'));
-      $('editing-msg').textContent = numEdit.added && numEdit.fresh ? 'Tapez le nombre à ajouter (+ − × ÷ pour l’opération), puis =' : 'Tapez le nouveau nombre, = pour valider, × rouge pour le supprimer';
+      $('editing-msg').textContent = numEdit.added && numEdit.fresh ? 'Tapez le nombre à ajouter (+ − × ÷ pour l’opération), puis =' : 'Tapez pour compléter le nombre (⌫ pour effacer), = pour valider, × rouge pour le supprimer';
     } else $('editing-msg').textContent = "Modification d'un calcul : appuyez sur = pour remplacer";
     const ent = numEdit ? entryById(numEdit.id) : null;
     $('remove-num').hidden = !(ent && (numEdit.kind === 's' || parseExpr(ent.expr).length > 1));
@@ -821,7 +821,7 @@ button{font-family:inherit}
     if (numEdit) finishNum(true);
     const e = entryById(id); if (!e) return;
     const val = kind === 's' ? stepsOf(e)[idx].n : parseExpr(e.expr)[idx];
-    numEdit = {id, kind, idx, buf:String(val), fresh:true, err:false, orig:snap(e)};
+    numEdit = {id, kind, idx, buf:String(val), fresh:false, err:false, orig:snap(e)};
     closeNote(); openEditId = null; renderAll();
   }
   const syncCur = e => { if (done && lastId === e.id) cur = String(e.value); };

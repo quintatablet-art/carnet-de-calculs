@@ -82,8 +82,19 @@ button{font-family:inherit}
 .phchip{flex:none; background:var(--op); color:var(--op-fg); border:0; border-radius:999px; padding:3px 9px; font:600 13px var(--f-ui); cursor:pointer}
 .vphotos{display:grid; grid-template-columns:repeat(auto-fill, minmax(96px, 1fr)); gap:8px}
 .vphotos .thumb{width:100%; height:auto; aspect-ratio:1}
-.vphotos:empty::before{content:"Aucune photo pour ce calcul."; color:var(--muted); font-size:14px}
+.vphotos:empty{display:none}
 #photo-view{z-index:22}
+#rec{z-index:24}
+.vmedia{display:flex; flex-direction:column; gap:10px}
+.vmedia:empty{display:none}
+.mitem{background:var(--paper); border:1px solid var(--line); border-radius:14px; padding:10px; display:flex; flex-direction:column; gap:8px}
+.mhead{display:flex; justify-content:space-between; align-items:center; gap:8px; font:600 14px var(--f-ui); color:var(--muted)}
+.mhead .btn{padding:5px 10px}
+.mitem video{width:100%; max-height:60vh; border-radius:10px; background:#000}
+.mitem audio{width:100%}
+.rec-time{display:flex; align-items:center; justify-content:center; gap:12px; font:600 2.6rem var(--f-display); font-variant-numeric:tabular-nums; padding:8px 0}
+.rec-dot{width:16px; height:16px; border-radius:50%; background:var(--danger); animation:blink 1s steps(1) infinite}
+@media (prefers-reduced-motion: reduce){.rec-dot{animation:none}}
 .thumb{width:64px; height:64px; flex:none; padding:0; border:1px solid var(--line); border-radius:10px; overflow:hidden; background:var(--paper); cursor:pointer}
 .thumb img{width:100%; height:100%; object-fit:cover; display:block}
 .big-img{width:100%; height:auto; border-radius:14px; border:1px solid var(--line); background:var(--paper); display:block;
@@ -306,6 +317,18 @@ button{font-family:inherit}
   </section>
 </div>
 
+<!-- Vidéos et enregistrement vocal -->
+<input type="file" id="video-pick" accept="video/*" hidden>
+<input type="file" id="video-rec" accept="video/*" capture="environment" hidden>
+<div class="overlay center" id="rec" hidden>
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="rec-title">
+    <h2 id="rec-title">Enregistrement vocal</h2>
+    <div class="rec-time"><span class="rec-dot"></span><span id="rec-time">0:00</span></div>
+    <p class="page-hint">Parlez, puis appuyez sur « Arrêter et garder ».</p>
+    <div class="row"><button class="btn" id="rec-cancel">Annuler</button><button class="btn primary" id="rec-stop">Arrêter et garder</button></div>
+  </div>
+</div>
+
 <!-- Page : image du calcul (capture d'écran) -->
 <div class="overlay viewer" id="capture" hidden>
   <section class="page" role="dialog" aria-modal="true" aria-labelledby="capture-title">
@@ -333,9 +356,16 @@ button{font-family:inherit}
     <div class="page-calc" id="viewer-calc"></div>
     <textarea class="page-text" id="viewer-text" rows="6"aria-label="Texte" placeholder="Écrivez le texte de cette ligne…"></textarea>
     <p class="page-hint">Les changements sont enregistrés pendant que vous écrivez.</p>
-    <div class="page-kind">Photos du calcul</div>
+    <div class="page-kind">Photos, vidéos et sons du calcul</div>
+    <p class="page-hint" id="viewer-nomedia">Rien pour l’instant : utilisez les boutons ci-dessous.</p>
     <div class="vphotos" id="viewer-photos"></div>
-    <button class="btn" id="viewer-photo">📷 Prendre une photo</button>
+    <div class="vmedia" id="viewer-media"></div>
+    <div class="share-grid">
+      <button class="btn" id="viewer-photo">📷 Prendre une photo</button>
+      <button class="btn" id="viewer-vpick">🎬 Mettre une vidéo</button>
+      <button class="btn" id="viewer-vrec">🎥 Enregistrement vidéo</button>
+      <button class="btn" id="viewer-voice">🎤 Enregistrement vocal</button>
+    </div>
   </section>
 </div>
 
@@ -555,12 +585,13 @@ button{font-family:inherit}
         if (txt || opts.focus){ c.classList.add('tapl'); c.dataset.lab = opts.id; c.dataset.k = 'L'; c.dataset.i = 0; c.setAttribute('role', 'button'); c.tabIndex = 0; }
       }
       // photos jointes : dans la partie texte, à côté de la note du résultat
-      const photos = opts && opts.photos;
-      if (!photos || !photos.length) return c;
-      // petit bouton « 📷 2 » : ouvre la page du texte en entier, où sont les photos
+      const np = (opts && opts.photos || []).length, media = opts && opts.media || [];
+      const nv = media.filter(m => m.type === 'video').length, na = media.filter(m => m.type === 'audio').length;
+      if (!np && !nv && !na) return c;
+      // petit bouton « 📷 2 🎬 1 🎤 1 » : ouvre la page du texte en entier, où sont photos, vidéos et sons
       const w = el('span', 'labwrap'); w.append(c);
-      const b = el('button', 'phchip', '📷 ' + photos.length);
-      b.setAttribute('aria-label', 'Voir les ' + photos.length + ' photos de ce calcul');
+      const b = el('button', 'phchip', [np && '📷 ' + np, nv && '🎬 ' + nv, na && '🎤 ' + na].filter(Boolean).join('  '));
+      b.setAttribute('aria-label', 'Voir les photos, vidéos et sons de ce calcul');
       b.addEventListener('click', ev => { ev.stopPropagation(); openViewer(opts.id, 'L', 0); });
       w.append(b);
       return w;
@@ -650,7 +681,7 @@ button{font-family:inherit}
     let subs; try { subs = subsOf(e); } catch(x){ subs = []; }
     const tape = tapeEl(parseExpr(e.expr), fmt(String(e.value)), {id:e.id, sel, selText: sel ? fmt(numEdit.buf) : '',
       canRemove: !!sel && (sel.kind === 's' || parseExpr(e.expr).length > 1),
-      steps: stepsOf(e), subs, nl: e.nl || {}, resLabel: e.label || '', photos: e.photos,
+      steps: stepsOf(e), subs, nl: e.nl || {}, resLabel: e.label || '', photos: e.photos, media: e.media,
       // seule une ligne qu'on vient d'ajouter attend « = » pour afficher son résultat
       hideS: sel && numEdit.added ? sel.idx : undefined,
       focus: (numEdit && numEdit.id === e.id) || (!numEdit && done && !err && lastId === e.id),
@@ -682,7 +713,13 @@ button{font-family:inherit}
       photoB.addEventListener('click', () => { photoFor = e.id; photoInput.value = ''; photoInput.click(); });
       const capB = el('button', 'btn', 'Capture d’écran');
       capB.addEventListener('click', () => openCapture(e.id));
-      ed.append(lrow, addB, photoB, capB, reuse, del);
+      const vPick = el('button', 'btn', 'Mettre une vidéo');
+      vPick.addEventListener('click', () => pickVideo(e.id, false));
+      const vRec = el('button', 'btn', 'Enregistrement vidéo');
+      vRec.addEventListener('click', () => pickVideo(e.id, true));
+      const voice = el('button', 'btn', 'Enregistrement vocal');
+      voice.addEventListener('click', () => startVoice(e.id));
+      ed.append(lrow, addB, photoB, capB, vPick, vRec, voice, reuse, del);
       wrap.append(ed);
     }
     return wrap;
@@ -1022,7 +1059,7 @@ button{font-family:inherit}
     viewer.hidden = false;
     vt.focus(); vt.setSelectionRange(vt.value.length, vt.value.length);
   }
-  function closeViewer(){ viewer.hidden = true; viewing = null; renderRoll(); }
+  function closeViewer(){ $('viewer-media').querySelectorAll('video, audio').forEach(p => p.pause()); viewer.hidden = true; viewing = null; renderRoll(); }
   // photos du calcul, affichées sous le texte
   function renderViewerPhotos(){
     const box = $('viewer-photos'); box.textContent = '';
@@ -1033,7 +1070,12 @@ button{font-family:inherit}
       b.addEventListener('click', () => openPhoto(e.id, k));
       box.append(b);
     });
+    $('viewer-nomedia').hidden = !!((e.photos || []).length || (e.media || []).length);
+    renderViewerMedia(e);
   }
+  $('viewer-vpick').addEventListener('click', () => { if (viewing) pickVideo(viewing.id, false); });
+  $('viewer-vrec').addEventListener('click', () => { if (viewing) pickVideo(viewing.id, true); });
+  $('viewer-voice').addEventListener('click', () => { if (viewing) startVoice(viewing.id); });
   $('viewer-photo').addEventListener('click', () => { if (!viewing) return; photoFor = viewing.id; photoInput.value = ''; photoInput.click(); });
   // Le texte se modifie directement sur cette page
   $('viewer-text').addEventListener('input', () => {
@@ -1240,6 +1282,116 @@ button{font-family:inherit}
     touch(); photoView.hidden = true; photoAt = null; renderRoll(); renderViewerPhotos();
     toast('Photo supprimée', () => { if (!Array.isArray(e.photos)) e.photos = []; e.photos.splice(k, 0, src); save(); renderRoll(); renderViewerPhotos(); });
   });
+
+  /* ---------- Vidéos et enregistrements vocaux ---------- */
+  // Trop gros pour la mémoire des feuilles : rangés à part dans la base du téléphone (IndexedDB)
+  let dbP = null;
+  const mediaDB = () => dbP || (dbP = new Promise((ok, ko) => {
+    const r = indexedDB.open('carnet-medias', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('m');
+    r.onsuccess = () => ok(r.result); r.onerror = () => { dbP = null; ko(r.error); };
+  }));
+  const idb = (mode, fn) => mediaDB().then(db => new Promise((ok, ko) => {
+    const tx = db.transaction('m', mode), req = fn(tx.objectStore('m'));
+    tx.oncomplete = () => ok(req && req.result); tx.onerror = tx.onabort = () => ko(tx.error);
+  }));
+  // rangé en octets + type : plus sûr que les « Blob » sur les anciens iPhone
+  const mediaPut = (id, blob) => blob.arrayBuffer().then(buf => idb('readwrite', st => st.put({type:blob.type, buf}, id)));
+  const mediaGet = id => idb('readonly', st => st.get(id)).then(v => v ? new Blob([v.buf], {type:v.type}) : null);
+  const mediaDel = id => idb('readwrite', st => st.delete(id)).catch(() => {});
+  const usedMedia = () => { const s = new Set(); store.sheets.forEach(sh => sh.entries.forEach(e => (e.media || []).forEach(m => s.add(m.id)))); return s; };
+  // au démarrage : efface les vidéos et sons dont le calcul a été supprimé
+  setTimeout(() => {
+    if (!window.indexedDB) return;
+    idb('readonly', st => st.getAllKeys()).then(keys => { const u = usedMedia(); (keys || []).forEach(k => { if (!u.has(k)) mediaDel(k); }); }).catch(() => {});
+  }, 3000);
+  const mmss = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+
+  function addMedia(id, blob, type, dur){
+    const e = entryById(id); if (!e) return;
+    const mid = newId();
+    mediaPut(mid, blob).then(() => {
+      if (!Array.isArray(e.media)) e.media = [];
+      e.media.push({id:mid, type, dur:dur || 0}); touch(); openEditId = null; renderRoll();
+      toast(type === 'audio' ? 'Enregistrement vocal ajouté' : 'Vidéo ajoutée au calcul');
+      if (viewing && viewing.id === e.id) renderViewerPhotos(); else openViewer(e.id, 'L', 0);
+    }, () => toast('Plus assez de place sur le téléphone pour garder ce fichier'));
+  }
+  let mediaFor = null;
+  const videoPick = $('video-pick'), videoRec = $('video-rec');
+  function pickVideo(id, record){
+    if (!window.indexedDB){ toast('Les vidéos ne peuvent pas être gardées ici'); return; }
+    mediaFor = id; const inp = record ? videoRec : videoPick; inp.value = ''; inp.click();
+  }
+  [videoPick, videoRec].forEach(inp => inp.addEventListener('change', () => {
+    const f = inp.files && inp.files[0]; if (!f || !mediaFor) return;
+    if (f.size > 300 * 1024 * 1024){ toast('Vidéo trop longue (300 Mo au plus)'); return; }
+    addMedia(mediaFor, f, 'video');
+  }));
+
+  // Lecture dans la page du texte en entier
+  let mediaUrls = [];
+  function renderViewerMedia(e){
+    const box = $('viewer-media'); box.textContent = '';
+    mediaUrls.forEach(u => URL.revokeObjectURL(u)); mediaUrls = [];
+    const list = e.media || []; let nv = 0, na = 0;
+    list.forEach(m => {
+      const n = m.type === 'video' ? ++nv : ++na;
+      const it = el('div', 'mitem'), head = el('div', 'mhead');
+      head.append(el('span', null, m.type === 'video' ? '🎬 Vidéo ' + n : '🎤 Enregistrement vocal ' + n + (m.dur ? ' · ' + mmss(m.dur) : '')));
+      const del = el('button', 'btn danger', 'Supprimer');
+      del.addEventListener('click', () => removeMedia(e.id, m.id));
+      head.append(del); it.append(head);
+      const player = el(m.type === 'video' ? 'video' : 'audio');
+      player.controls = true; player.preload = 'metadata'; player.setAttribute('playsinline', '');
+      it.append(player); box.append(it);
+      mediaGet(m.id).then(b => {
+        if (!b){ it.append(el('p', 'page-hint', 'Fichier introuvable.')); return; }
+        const u = URL.createObjectURL(b); mediaUrls.push(u); player.src = u;
+      }, () => it.append(el('p', 'page-hint', 'Lecture impossible.')));
+    });
+  }
+  function removeMedia(id, mid){
+    const e = entryById(id); if (!e || !e.media) return;
+    const k = e.media.findIndex(m => m.id === mid); if (k < 0) return;
+    const m = e.media.splice(k, 1)[0]; if (!e.media.length) delete e.media;
+    touch(); renderRoll(); renderViewerPhotos();
+    toast(m.type === 'video' ? 'Vidéo supprimée' : 'Enregistrement supprimé', () => {
+      if (!Array.isArray(e.media)) e.media = []; e.media.splice(k, 0, m); save(); renderRoll(); renderViewerPhotos();
+    });
+    // le fichier n'est effacé qu'après le délai pour « Annuler »
+    setTimeout(() => { if (!usedMedia().has(mid)) mediaDel(mid); }, 8000);
+  }
+
+  // Enregistrement vocal avec le micro
+  let rec = null;
+  async function startVoice(id){
+    if (rec) return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder || !window.indexedDB){
+      toast('L’enregistrement vocal ne marche pas ici'); return;
+    }
+    let stream;
+    try { stream = await navigator.mediaDevices.getUserMedia({audio:true}); }
+    catch(x){ toast('Micro refusé : autorisez-le dans les réglages du téléphone'); return; }
+    const type = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm'].find(t => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || '';
+    let mr;
+    try { mr = new MediaRecorder(stream, type ? {mimeType:type} : undefined); }
+    catch(x){ stream.getTracks().forEach(t => t.stop()); toast('L’enregistrement vocal ne marche pas ici'); return; }
+    const r = rec = {mr, stream, chunks:[], start:Date.now(), id, keep:false};
+    mr.ondataavailable = ev => { if (ev.data && ev.data.size) r.chunks.push(ev.data); };
+    mr.onstop = () => {
+      stream.getTracks().forEach(t => t.stop()); clearInterval(r.timer); rec = null; $('rec').hidden = true;
+      if (!r.keep || !r.chunks.length) return;
+      const blob = new Blob(r.chunks, {type:(mr.mimeType || type || 'audio/webm').split(';')[0]});
+      addMedia(r.id, blob, 'audio', Math.round((Date.now() - r.start) / 1000));
+    };
+    mr.start(250);
+    $('rec-time').textContent = '0:00';
+    r.timer = setInterval(() => { $('rec-time').textContent = mmss((Date.now() - r.start) / 1000); }, 250);
+    $('rec').hidden = false; $('rec-stop').focus();
+  }
+  $('rec-stop').addEventListener('click', () => { if (rec){ rec.keep = true; rec.mr.stop(); } });
+  $('rec-cancel').addEventListener('click', () => { if (rec){ rec.keep = false; rec.mr.stop(); } });
 
   /* ---------- Capture d'écran : image du calcul ---------- */
   const captureBox = $('capture');

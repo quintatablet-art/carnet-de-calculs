@@ -12,6 +12,7 @@ definitions:
     - &projet
       name: Créer le projet iPhone
       script: |
+        set -e
         if [ ! -d ios ]; then npx cap add ios; fi
     - &images
       name: Icône et écran de démarrage
@@ -20,8 +21,17 @@ definitions:
       name: Copier la page dans l'app
       script: npx cap sync ios
     - &reglages
-      name: iPhone uniquement, langue française et nom affiché
+      name: iPhone uniquement, iOS 15, langue française et nom affiché
       script: |
+        set -e
+        # iOS 15 au minimum : le Xcode actuel refuse iOS 13 (réglage d'origine de Capacitor 6)
+        sed -i '' -E 's/IPHONEOS_DEPLOYMENT_TARGET = 1[0-4](\.[0-9]+)?;/IPHONEOS_DEPLOYMENT_TARGET = 15.0;/g' ios/App/App.xcodeproj/project.pbxproj
+        sed -i '' -E "s/platform :ios, '1[0-4](\.[0-9]+)?'/platform :ios, '15.0'/" ios/App/Podfile
+        # les modules (Capacitor, Cordova) passent aussi à iOS 15
+        perl -0pi -e 's/assertDeploymentTarget\(installer\)/assertDeploymentTarget(installer)\n  installer.pods_project.targets.each do |t|\n    t.build_configurations.each { |c| c.build_settings["IPHONEOS_DEPLOYMENT_TARGET"] = "15.0" }\n  end/' ios/App/Podfile
+        grep -q '"IPHONEOS_DEPLOYMENT_TARGET"\] = "15.0"' ios/App/Podfile
+        (cd ios/App && pod install)
+        grep -c 'IPHONEOS_DEPLOYMENT_TARGET = 15.0' ios/App/App.xcodeproj/project.pbxproj
         # iPhone seulement (pas d'iPad) : Apple ne demandera pas de captures d'écran d'iPad
         sed -i '' 's/TARGETED_DEVICE_FAMILY = "1,2";/TARGETED_DEVICE_FAMILY = 1;/g' ios/App/App.xcodeproj/project.pbxproj
         PLIST=ios/App/App/Info.plist
@@ -51,6 +61,7 @@ workflows:
       - *reglages
       - name: Construire l'app (simulateur, sans signature)
         script: |
+          set -e
           xcodebuild -workspace ios/App/App.xcworkspace -scheme App -configuration Release \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
             CODE_SIGNING_ALLOWED=NO -quiet build
@@ -83,6 +94,7 @@ workflows:
         script: xcode-project use-profiles
       - name: Numéro de version
         script: |
+          set -e
           cd ios/App
           DERNIER=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID" || echo 0)
           agvtool new-version -all $((DERNIER + 1))

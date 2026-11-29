@@ -77,8 +77,14 @@ button{font-family:inherit}
 .page-text::placeholder{color:var(--muted)}
 .page-hint{font-size:13px; color:var(--muted); margin:0}
 .share-h{font:600 1.4rem var(--f-display); margin:0; overflow-wrap:anywhere}
-.photos{display:flex; flex-wrap:wrap; gap:8px; margin-top:10px}
-.thumb{width:64px; height:64px; padding:0; border:1px solid var(--line); border-radius:10px; overflow:hidden; background:var(--paper); cursor:pointer}
+.tape .labwrap{align-self:center; display:flex; align-items:center; gap:6px; min-width:0; padding-left:8px}
+.tape .labwrap .lab{padding-left:0; min-width:0}
+.phchip{flex:none; background:var(--op); color:var(--op-fg); border:0; border-radius:999px; padding:3px 9px; font:600 13px var(--f-ui); cursor:pointer}
+.vphotos{display:grid; grid-template-columns:repeat(auto-fill, minmax(96px, 1fr)); gap:8px}
+.vphotos .thumb{width:100%; height:auto; aspect-ratio:1}
+.vphotos:empty::before{content:"Aucune photo pour ce calcul."; color:var(--muted); font-size:14px}
+#photo-view{z-index:22}
+.thumb{width:64px; height:64px; flex:none; padding:0; border:1px solid var(--line); border-radius:10px; overflow:hidden; background:var(--paper); cursor:pointer}
 .thumb img{width:100%; height:100%; object-fit:cover; display:block}
 .big-img{width:100%; height:auto; border-radius:14px; border:1px solid var(--line); background:var(--paper); display:block;
   user-select:auto; -webkit-user-select:auto; -webkit-touch-callout:default}
@@ -327,6 +333,9 @@ button{font-family:inherit}
     <div class="page-calc" id="viewer-calc"></div>
     <textarea class="page-text" id="viewer-text" rows="6"aria-label="Texte" placeholder="Écrivez le texte de cette ligne…"></textarea>
     <p class="page-hint">Les changements sont enregistrés pendant que vous écrivez.</p>
+    <div class="page-kind">Photos du calcul</div>
+    <div class="vphotos" id="viewer-photos"></div>
+    <button class="btn" id="viewer-photo">📷 Prendre une photo</button>
   </section>
 </div>
 
@@ -545,7 +554,16 @@ button{font-family:inherit}
         if (!txt && opts.focus){ c.textContent = '+ note'; c.classList.add('ph'); }
         if (txt || opts.focus){ c.classList.add('tapl'); c.dataset.lab = opts.id; c.dataset.k = 'L'; c.dataset.i = 0; c.setAttribute('role', 'button'); c.tabIndex = 0; }
       }
-      return c;
+      // photos jointes : dans la partie texte, à côté de la note du résultat
+      const photos = opts && opts.photos;
+      if (!photos || !photos.length) return c;
+      // petit bouton « 📷 2 » : ouvre la page du texte en entier, où sont les photos
+      const w = el('span', 'labwrap'); w.append(c);
+      const b = el('button', 'phchip', '📷 ' + photos.length);
+      b.setAttribute('aria-label', 'Voir les ' + photos.length + ' photos de ce calcul');
+      b.addEventListener('click', ev => { ev.stopPropagation(); openViewer(opts.id, 'L', 0); });
+      w.append(b);
+      return w;
     };
     // Les résultats n'apparaissent qu'après « = » : ceux qui dépendent d'une saisie en cours restent vides
     const hideBase = !!opts && opts.hideE !== undefined;
@@ -632,7 +650,7 @@ button{font-family:inherit}
     let subs; try { subs = subsOf(e); } catch(x){ subs = []; }
     const tape = tapeEl(parseExpr(e.expr), fmt(String(e.value)), {id:e.id, sel, selText: sel ? fmt(numEdit.buf) : '',
       canRemove: !!sel && (sel.kind === 's' || parseExpr(e.expr).length > 1),
-      steps: stepsOf(e), subs, nl: e.nl || {}, resLabel: e.label || '',
+      steps: stepsOf(e), subs, nl: e.nl || {}, resLabel: e.label || '', photos: e.photos,
       // seule une ligne qu'on vient d'ajouter attend « = » pour afficher son résultat
       hideS: sel && numEdit.added ? sel.idx : undefined,
       focus: (numEdit && numEdit.id === e.id) || (!numEdit && done && !err && lastId === e.id),
@@ -641,17 +659,6 @@ button{font-family:inherit}
     const lab = tape.querySelector('.lab') || el('span');
     row.append(tape, side);
     wrap.append(row);
-    // photos jointes au calcul
-    if (Array.isArray(e.photos) && e.photos.length){
-      const ph = el('div', 'photos');
-      e.photos.forEach((src, k) => {
-        const b = el('button', 'thumb'); b.setAttribute('aria-label', 'Voir la photo ' + (k + 1));
-        const im = el('img'); im.src = src; im.alt = ''; b.append(im);
-        b.addEventListener('click', () => openPhoto(e.id, k));
-        ph.append(b);
-      });
-      wrap.append(ph);
-    }
     if (openEditId === e.id){
       const ed = el('div', 'edit');
       const inp = el('input', 'field'); inp.id = 'label-' + e.id; inp.type = 'text'; inp.value = e.label || '';
@@ -1011,10 +1018,23 @@ button{font-family:inherit}
     const vt = $('viewer-text');
     vt.value = txt;
     viewing = {id, kind, idx};
+    renderViewerPhotos();
     viewer.hidden = false;
     vt.focus(); vt.setSelectionRange(vt.value.length, vt.value.length);
   }
   function closeViewer(){ viewer.hidden = true; viewing = null; renderRoll(); }
+  // photos du calcul, affichées sous le texte
+  function renderViewerPhotos(){
+    const box = $('viewer-photos'); box.textContent = '';
+    const e = viewing && entryById(viewing.id); if (!e) return;
+    (e.photos || []).forEach((src, k) => {
+      const b = el('button', 'thumb'); b.setAttribute('aria-label', 'Voir la photo ' + (k + 1));
+      const im = el('img'); im.src = src; im.alt = ''; b.append(im);
+      b.addEventListener('click', () => openPhoto(e.id, k));
+      box.append(b);
+    });
+  }
+  $('viewer-photo').addEventListener('click', () => { if (!viewing) return; photoFor = viewing.id; photoInput.value = ''; photoInput.click(); });
   // Le texte se modifie directement sur cette page
   $('viewer-text').addEventListener('input', () => {
     const v = viewing; if (!v) return;
@@ -1204,6 +1224,8 @@ button{font-family:inherit}
       if (!save()){ e.photos.pop(); if (!e.photos.length) delete e.photos; save(); toast('Mémoire pleine : supprimez des photos avant d’en ajouter'); }
       else { openEditId = null; toast('Photo ajoutée au calcul'); }
       renderRoll();
+      // la photo se range dans la page du texte en entier
+      if (viewing && viewing.id === e.id) renderViewerPhotos(); else openViewer(e.id, 'L', 0);
     }, () => toast('Impossible de lire cette photo'));
   });
   function openPhoto(id, k){
@@ -1215,8 +1237,8 @@ button{font-family:inherit}
     const e = photoAt && entryById(photoAt.id); if (!e) return;
     const k = photoAt.k, src = e.photos.splice(k, 1)[0];
     if (!e.photos.length) delete e.photos;
-    touch(); photoView.hidden = true; photoAt = null; renderRoll();
-    toast('Photo supprimée', () => { if (!Array.isArray(e.photos)) e.photos = []; e.photos.splice(k, 0, src); save(); renderRoll(); });
+    touch(); photoView.hidden = true; photoAt = null; renderRoll(); renderViewerPhotos();
+    toast('Photo supprimée', () => { if (!Array.isArray(e.photos)) e.photos = []; e.photos.splice(k, 0, src); save(); renderRoll(); renderViewerPhotos(); });
   });
 
   /* ---------- Capture d'écran : image du calcul ---------- */

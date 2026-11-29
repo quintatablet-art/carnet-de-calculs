@@ -77,6 +77,11 @@ button{font-family:inherit}
 .page-text::placeholder{color:var(--muted)}
 .page-hint{font-size:13px; color:var(--muted); margin:0}
 .share-h{font:600 1.4rem var(--f-display); margin:0; overflow-wrap:anywhere}
+.photos{display:flex; flex-wrap:wrap; gap:8px; margin-top:10px}
+.thumb{width:64px; height:64px; padding:0; border:1px solid var(--line); border-radius:10px; overflow:hidden; background:var(--paper); cursor:pointer}
+.thumb img{width:100%; height:100%; object-fit:cover; display:block}
+.big-img{width:100%; height:auto; border-radius:14px; border:1px solid var(--line); background:var(--paper); display:block;
+  user-select:auto; -webkit-user-select:auto; -webkit-touch-callout:default}
 .share-grid{display:grid; grid-template-columns:1fr 1fr; gap:8px}
 .share-b{display:flex; align-items:center; justify-content:center; text-decoration:none; padding:14px; font-size:15px; text-align:center}
 .share-b:first-child{grid-column:1 / -1}
@@ -282,6 +287,33 @@ button{font-family:inherit}
   </section>
 </div>
 
+<!-- Photo jointe à un calcul -->
+<input type="file" id="photo-input" accept="image/*" capture="environment" hidden>
+<div class="overlay viewer" id="photo-view" hidden>
+  <section class="page" role="dialog" aria-modal="true" aria-label="Photo du calcul">
+    <div class="page-bar">
+      <button class="btn" id="photo-back">‹ Retour</button>
+      <button class="btn danger" id="photo-del">Supprimer la photo</button>
+    </div>
+    <img class="big-img" id="photo-img" alt="Photo jointe au calcul">
+  </section>
+</div>
+
+<!-- Page : image du calcul (capture d'écran) -->
+<div class="overlay viewer" id="capture" hidden>
+  <section class="page" role="dialog" aria-modal="true" aria-labelledby="capture-title">
+    <div class="page-bar">
+      <button class="btn" id="capture-back">‹ Retour</button>
+    </div>
+    <h2 class="share-h" id="capture-title">Image du calcul</h2>
+    <div class="share-grid">
+      <button class="btn primary share-b" id="capture-share">Partager ou enregistrer l’image</button>
+    </div>
+    <p class="page-hint" id="capture-hint">Vous pouvez aussi rester appuyé sur l’image pour l’enregistrer dans vos photos.</p>
+    <img class="big-img" id="capture-img" alt="Image du calcul">
+  </section>
+</div>
+
 <!-- Page : texte en entier -->
 <div class="overlay viewer" id="viewer" hidden>
   <section class="page" role="dialog" aria-modal="true" aria-labelledby="viewer-num">
@@ -385,7 +417,7 @@ button{font-family:inherit}
   store.sheets.forEach(s => { if (!Array.isArray(s.entries)) s.entries = []; });
   if (!store.sheets.some(s => s.id === store.activeId)) store.activeId = store.sheets[0].id;
   const sheet = () => store.sheets.find(s => s.id === store.activeId);
-  function save(){ try { localStorage.setItem(KEY, JSON.stringify(store)); } catch(e){} }
+  function save(){ try { localStorage.setItem(KEY, JSON.stringify(store)); return true; } catch(e){ return false; } }
   function touch(){ sheet().t = Date.now(); save(); }
   const calcsOf = s => s.entries.filter(e => e.type === 'calc');
   const totalOf = s => round(calcsOf(s).reduce((a, e) => a + e.value, 0));
@@ -608,6 +640,17 @@ button{font-family:inherit}
     const lab = tape.querySelector('.lab') || el('span');
     row.append(tape, side);
     wrap.append(row);
+    // photos jointes au calcul
+    if (Array.isArray(e.photos) && e.photos.length){
+      const ph = el('div', 'photos');
+      e.photos.forEach((src, k) => {
+        const b = el('button', 'thumb'); b.setAttribute('aria-label', 'Voir la photo ' + (k + 1));
+        const im = el('img'); im.src = src; im.alt = ''; b.append(im);
+        b.addEventListener('click', () => openPhoto(e.id, k));
+        ph.append(b);
+      });
+      wrap.append(ph);
+    }
     if (openEditId === e.id){
       const ed = el('div', 'edit');
       const inp = el('input', 'field'); inp.id = 'label-' + e.id; inp.type = 'text'; inp.value = e.label || '';
@@ -627,7 +670,11 @@ button{font-family:inherit}
       });
       const addB = el('button', 'btn', 'Ajouter après le résultat');
       addB.addEventListener('click', () => addNum(e.id));
-      ed.append(lrow, addB, reuse, del);
+      const photoB = el('button', 'btn', 'Prendre une photo');
+      photoB.addEventListener('click', () => { photoFor = e.id; photoInput.value = ''; photoInput.click(); });
+      const capB = el('button', 'btn', 'Capture d’écran');
+      capB.addEventListener('click', () => openCapture(e.id));
+      ed.append(lrow, addB, photoB, capB, reuse, del);
       wrap.append(ed);
     }
     return wrap;
@@ -1047,7 +1094,8 @@ button{font-family:inherit}
   });
   // Texte de la feuille, utilisé pour copier et partager
   // Un calcul posé en colonne, comme sur la feuille : opération, nombre aligné à droite, texte ; traits ; résultats
-  function calcTapeLines(e){
+  // Lignes d'un calcul : [opération, nombre, texte, sorte] — sorte 'n' nombre, 's' sous-total, 'r' résultat ; 'thin' / 'rule' = traits
+  function calcRows(e){
     const nl = e.nl || {}, list = parseExpr(e.expr), steps = stepsOf(e);
     let subs = []; try { subs = subsOf(e); } catch(x){}
     const f = v => v === undefined ? '—' : fmt(String(v)).replace(/ /g, ' ');
@@ -1055,17 +1103,21 @@ button{font-family:inherit}
     let lastNum = -1; list.forEach((t, i) => { if (!isOp(t)) lastNum = i; });
     list.forEach((t, i) => {
       if (isOp(t)) return;
-      rows.push([i > 0 ? list[i-1] : '', f(t), nl['e' + i]]);
+      rows.push([i > 0 ? list[i-1] : '', f(t), nl['e' + i], 'n']);
       if (i >= 2 && i < lastNum){
         let pv; try { pv = compute(list.slice(0, i + 1)); } catch(x){}
-        rows.push('thin', ['', f(pv), nl['p' + i]]);
+        rows.push('thin', ['', f(pv), nl['p' + i], 's']);
       }
     });
-    rows.push('rule', ['', f(subs[0]), steps.length ? nl.r0 : e.label]);
+    rows.push('rule', ['', f(subs[0]), steps.length ? nl.r0 : e.label, steps.length ? 's' : 'r']);
     steps.forEach((st, k) => {
       const last = k === steps.length - 1;
-      rows.push([st.op, f(st.n), nl['s' + k]], 'rule', ['', f(subs[k + 1]), last ? e.label : nl['r' + (k + 1)]]);
+      rows.push([st.op, f(st.n), nl['s' + k], 'n'], 'rule', ['', f(subs[k + 1]), last ? e.label : nl['r' + (k + 1)], last ? 'r' : 's']);
     });
+    return rows;
+  }
+  function calcTapeLines(e){
+    const rows = calcRows(e);
     const w = Math.max(...rows.filter(Array.isArray).map(r => r[1].length));
     return rows.map(r => {
       if (r === 'thin') return '  ' + '-'.repeat(w);
@@ -1123,6 +1175,122 @@ button{font-family:inherit}
       });
     } catch(x){ toast('Ce partage ne marche pas ici : utilisez « Copier le texte » ou une des applis'); }
   });
+
+  /* ---------- Photos jointes à un calcul ---------- */
+  const photoInput = $('photo-input'), photoView = $('photo-view');
+  let photoFor = null, photoAt = null;
+  // réduit la photo (1024 px au plus) pour qu'elle tienne dans la mémoire du téléphone
+  function shrinkImage(file){
+    return new Promise((ok, ko) => {
+      const url = URL.createObjectURL(file), im = new Image();
+      im.onload = () => {
+        const k = Math.min(1, 1024 / Math.max(im.naturalWidth, im.naturalHeight));
+        const c = document.createElement('canvas');
+        c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k);
+        c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url); ok(c.toDataURL('image/jpeg', 0.6));
+      };
+      im.onerror = () => { URL.revokeObjectURL(url); ko(new Error('image')); };
+      im.src = url;
+    });
+  }
+  photoInput.addEventListener('change', () => {
+    const file = photoInput.files && photoInput.files[0], e = photoFor && entryById(photoFor);
+    if (!file || !e) return;
+    shrinkImage(file).then(src => {
+      if (!Array.isArray(e.photos)) e.photos = [];
+      e.photos.push(src); sheet().t = Date.now();
+      if (!save()){ e.photos.pop(); if (!e.photos.length) delete e.photos; save(); toast('Mémoire pleine : supprimez des photos avant d’en ajouter'); }
+      else { openEditId = null; toast('Photo ajoutée au calcul'); }
+      renderRoll();
+    }, () => toast('Impossible de lire cette photo'));
+  });
+  function openPhoto(id, k){
+    const e = entryById(id); if (!e || !e.photos || !e.photos[k]) return;
+    photoAt = {id, k}; $('photo-img').src = e.photos[k]; photoView.hidden = false; $('photo-back').focus();
+  }
+  $('photo-back').addEventListener('click', () => { photoView.hidden = true; photoAt = null; });
+  $('photo-del').addEventListener('click', () => {
+    const e = photoAt && entryById(photoAt.id); if (!e) return;
+    const k = photoAt.k, src = e.photos.splice(k, 1)[0];
+    if (!e.photos.length) delete e.photos;
+    touch(); photoView.hidden = true; photoAt = null; renderRoll();
+    toast('Photo supprimée', () => { if (!Array.isArray(e.photos)) e.photos = []; e.photos.splice(k, 0, src); save(); renderRoll(); });
+  });
+
+  /* ---------- Capture d'écran : image du calcul ---------- */
+  const captureBox = $('capture');
+  let captureBlob = null, captureName = 'calcul.png';
+  function drawCalc(e){
+    const rows = calcRows(e), W = 1080, P = 72, LH = 78, OPW = 64;
+    const C = {bg:'#FFFFFF', fg:'#18202E', muted:'#5E6A80', accent:'#2F55E0', line:'#D9DFEA'};
+    const sys = 'system-ui, -apple-system, "Segoe UI", sans-serif';
+    const fN = '500 46px "Space Grotesk", ' + sys, fR = '700 48px "Space Grotesk", ' + sys, fT = '400 34px ' + sys, fH = '600 32px ' + sys;
+    const c = document.createElement('canvas'), x = c.getContext('2d');
+    x.font = fR;
+    const numW = Math.max(...rows.filter(Array.isArray).map(r => x.measureText(r[1]).width));
+    let H = P + 70;
+    rows.forEach(r => { H += r === 'rule' ? 20 : r === 'thin' ? 14 : LH; });
+    H += 40 + P;
+    c.width = W; c.height = H;
+    x.fillStyle = C.bg; x.fillRect(0, 0, W, H);
+    x.textBaseline = 'middle';
+    x.font = fH; x.fillStyle = C.muted; x.textAlign = 'left';
+    x.fillText(clipText(x, sheet().name || 'Feuille', W - 2 * P), P, P + 20);
+    let y = P + 70;
+    const numRight = P + OPW + numW, textX = numRight + 40, textMax = W - P - textX;
+    rows.forEach(r => {
+      if (r === 'rule' || r === 'thin'){
+        const h = r === 'rule' ? 4 : 2, gap = r === 'rule' ? 20 : 14;
+        x.fillStyle = r === 'rule' ? C.fg : C.line;
+        x.fillRect(P + OPW - 8, y + gap / 2 - h / 2, numRight - (P + OPW - 8), h);
+        y += gap; return;
+      }
+      const mid = y + LH / 2;
+      x.textAlign = 'center'; x.font = fN; x.fillStyle = C.muted;
+      if (r[0]) x.fillText(r[0], P + OPW / 2 - 8, mid);
+      x.textAlign = 'right'; x.font = r[3] === 'n' ? fN : fR; x.fillStyle = r[3] === 'n' ? C.fg : C.accent;
+      x.fillText(r[1], numRight, mid);
+      if (r[2] && textMax > 60){
+        x.textAlign = 'left'; x.font = r[3] === 'r' ? '600 36px ' + sys : fT; x.fillStyle = r[3] === 'r' ? C.accent : C.muted;
+        x.fillText(clipText(x, String(r[2]).replace(/\s*\n\s*/g, ' '), textMax), textX, mid);
+      }
+      y += LH;
+    });
+    x.font = '500 24px ' + sys; x.fillStyle = C.muted; x.textAlign = 'right';
+    x.fillText('Carnet de calculs', W - P, H - P / 2 - 10);
+    return c;
+  }
+  function clipText(x, s, max){
+    if (x.measureText(s).width <= max) return s;
+    while (s.length > 1 && x.measureText(s + '…').width > max) s = s.slice(0, -1);
+    return s.trimEnd() + '…';
+  }
+  function openCapture(id){
+    const e = entryById(id); if (!e) return;
+    const c = drawCalc(e);
+    $('capture-img').src = c.toDataURL('image/png');
+    captureName = ((e.label || sheet().name || 'calcul').replace(/[^\p{L}\p{N} _-]+/gu, '').trim() || 'calcul') + '.png';
+    captureBlob = null; c.toBlob(b => { captureBlob = b; }, 'image/png');
+    openEditId = null; renderRoll();
+    captureBox.hidden = false; $('capture-back').focus();
+  }
+  $('capture-back').addEventListener('click', () => { captureBox.hidden = true; });
+  $('capture-share').addEventListener('click', () => {
+    if (!captureBlob){ toast('Image en préparation, réessayez'); return; }
+    const file = new File([captureBlob], captureName, {type:'image/png'});
+    if (navigator.canShare && navigator.canShare({files:[file]})){
+      navigator.share({files:[file], title:captureName}).catch(err => {
+        if (err && err.name !== 'AbortError') toast('Restez appuyé sur l’image pour l’enregistrer');
+      });
+      return;
+    }
+    // ordinateur : téléchargement de l'image
+    const a = document.createElement('a'); a.href = URL.createObjectURL(captureBlob); a.download = captureName;
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    toast('Image enregistrée');
+  });
+
   $('m-clear').addEventListener('click', () => {
     const s = sheet(), old = s.entries; s.entries = []; touch(); lastId = null; renderAll();
     toast('Feuille vidée', () => { s.entries = old; save(); renderAll(true); });

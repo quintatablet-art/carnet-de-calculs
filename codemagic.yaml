@@ -28,6 +28,10 @@ definitions:
         /usr/libexec/PlistBuddy -c "Set :CFBundleDevelopmentRegion fr" "$PLIST" || true
         /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName Carnet de calculs" "$PLIST" || /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string Carnet de calculs" "$PLIST"
         /usr/libexec/PlistBuddy -c "Add :ITSAppUsesNonExemptEncryption bool false" "$PLIST" || true
+        # Photos jointes aux calculs et images des calculs : messages demandés par Apple (sinon l'app se ferme)
+        /usr/libexec/PlistBuddy -c "Add :NSCameraUsageDescription string Pour prendre une photo et la joindre à un calcul." "$PLIST" || true
+        /usr/libexec/PlistBuddy -c "Add :NSPhotoLibraryUsageDescription string Pour choisir une photo et la joindre à un calcul." "$PLIST" || true
+        /usr/libexec/PlistBuddy -c "Add :NSPhotoLibraryAddUsageDescription string Pour enregistrer l'image d'un calcul dans vos photos." "$PLIST" || true
 
 workflows:
   ios-essai:

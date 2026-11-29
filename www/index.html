@@ -200,6 +200,7 @@ button{font-family:inherit}
       <button id="m-rename">Renommer la feuille</button>
       <button id="m-text">Ajouter une ligne de texte</button>
       <button id="m-share">Partager la feuille</button>
+      <button id="m-capture">Capture d’écran de la feuille</button>
       <button id="m-copy">Copier la feuille</button>
       <button id="m-clear" class="danger">Vider la feuille</button>
       <button id="m-delete" class="danger">Supprimer la feuille</button>
@@ -1221,25 +1222,77 @@ button{font-family:inherit}
   /* ---------- Capture d'écran : image du calcul ---------- */
   const captureBox = $('capture');
   let captureBlob = null, captureName = 'calcul.png';
-  function drawCalc(e){
-    const rows = calcRows(e), W = 1080, P = 72, LH = 78, OPW = 64;
+  // Image d'un ou plusieurs calculs. blocks : {rows} (calcul), {text} (ligne de texte), {total}
+  function drawCalc(e){ return drawBlocks([{rows:calcRows(e)}]); }
+  function drawSheet(s){
+    const blocks = [];
+    s.entries.forEach(e => {
+      if (e.type === 'text'){ if (e.text.trim()) blocks.push({text:e.text.trim()}); }
+      else blocks.push({rows:calcRows(e)});
+    });
+    if (calcsOf(s).length >= 2) blocks.push({total:fmt(String(totalOf(s))).replace(/ /g, ' '), n:calcsOf(s).length});
+    if (!blocks.length) blocks.push({text:'Feuille vide'});
+    return drawBlocks(blocks);
+  }
+  // coupe un texte en lignes qui tiennent dans « max » pixels
+  function wrapText(x, s, max){
+    const out = [];
+    s.split('\n').forEach(par => {
+      let line = '';
+      par.split(/\s+/).forEach(w => {
+        const t = line ? line + ' ' + w : w;
+        if (x.measureText(t).width <= max || !line) line = t; else { out.push(line); line = w; }
+      });
+      out.push(line);
+    });
+    return out.map(l => clipText(x, l, max));
+  }
+  function drawBlocks(blocks){
+    const W = 1080, P = 72, LH = 78, OPW = 64, GAP = 56, TLH = 50;
     const C = {bg:'#FFFFFF', fg:'#18202E', muted:'#5E6A80', accent:'#2F55E0', line:'#D9DFEA'};
     const sys = 'system-ui, -apple-system, "Segoe UI", sans-serif';
     const fN = '500 46px "Space Grotesk", ' + sys, fR = '700 48px "Space Grotesk", ' + sys, fT = '400 34px ' + sys, fH = '600 32px ' + sys;
     const c = document.createElement('canvas'), x = c.getContext('2d');
     x.font = fR;
-    const numW = Math.max(...rows.filter(Array.isArray).map(r => x.measureText(r[1]).width));
+    const allRows = [].concat(...blocks.filter(b => b.rows).map(b => b.rows));
+    const numW = Math.max(0, ...allRows.filter(Array.isArray).map(r => x.measureText(r[1]).width));
+    x.font = fT;
+    blocks.forEach(b => { if (b.text) b.lines = wrapText(x, b.text, W - 2 * P); });
     let H = P + 70;
-    rows.forEach(r => { H += r === 'rule' ? 20 : r === 'thin' ? 14 : LH; });
+    blocks.forEach((b, i) => {
+      if (i) H += GAP;
+      if (b.rows) b.rows.forEach(r => { H += r === 'rule' ? 20 : r === 'thin' ? 14 : LH; });
+      else if (b.lines) H += b.lines.length * TLH;
+      else H += LH;
+    });
     H += 40 + P;
-    c.width = W; c.height = H;
+    // le téléphone refuse les images trop grandes : on réduit si besoin
+    const k = Math.min(1, Math.sqrt(16e6 / (W * H)), 16000 / H);
+    c.width = Math.floor(W * k); c.height = Math.floor(H * k); x.scale(k, k);
     x.fillStyle = C.bg; x.fillRect(0, 0, W, H);
     x.textBaseline = 'middle';
     x.font = fH; x.fillStyle = C.muted; x.textAlign = 'left';
     x.fillText(clipText(x, sheet().name || 'Feuille', W - 2 * P), P, P + 20);
     let y = P + 70;
     const numRight = P + OPW + numW, textX = numRight + 40, textMax = W - P - textX;
-    rows.forEach(r => {
+    blocks.forEach((b, i) => {
+      if (i){ x.fillStyle = C.line; x.fillRect(P, y + GAP / 2 - 1, W - 2 * P, 2); y += GAP; }
+      if (b.lines){
+        x.textAlign = 'left'; x.font = fT; x.fillStyle = C.fg;
+        b.lines.forEach(l => { x.fillText(l, P, y + TLH / 2); y += TLH; });
+        return;
+      }
+      if (b.total){
+        const mid = y + LH / 2;
+        x.textAlign = 'left'; x.font = '600 28px ' + sys; x.fillStyle = C.muted;
+        x.fillText(('Total des ' + b.n + ' calculs').toUpperCase(), P, mid);
+        x.textAlign = 'right'; x.font = fR; x.fillStyle = C.fg;
+        x.fillText(b.total, W - P, mid);
+        y += LH; return;
+      }
+      drawRows(b.rows);
+    });
+    function drawRows(rows){ rows.forEach(r => {
       if (r === 'rule' || r === 'thin'){
         const h = r === 'rule' ? 4 : 2, gap = r === 'rule' ? 20 : 14;
         x.fillStyle = r === 'rule' ? C.fg : C.line;
@@ -1256,7 +1309,7 @@ button{font-family:inherit}
         x.fillText(clipText(x, String(r[2]).replace(/\s*\n\s*/g, ' '), textMax), textX, mid);
       }
       y += LH;
-    });
+    }); }
     x.font = '500 24px ' + sys; x.fillStyle = C.muted; x.textAlign = 'right';
     x.fillText('Carnet de calculs', W - P, H - P / 2 - 10);
     return c;
@@ -1267,15 +1320,17 @@ button{font-family:inherit}
     return s.trimEnd() + '…';
   }
   function openCapture(id){
-    const e = entryById(id); if (!e) return;
-    const c = drawCalc(e);
+    const e = id ? entryById(id) : null; if (id && !e) return;
+    const c = e ? drawCalc(e) : drawSheet(sheet());
+    $('capture-title').textContent = e ? 'Image du calcul' : 'Image de la feuille';
     $('capture-img').src = c.toDataURL('image/png');
-    captureName = ((e.label || sheet().name || 'calcul').replace(/[^\p{L}\p{N} _-]+/gu, '').trim() || 'calcul') + '.png';
+    captureName = (((e && e.label) || sheet().name || 'calcul').replace(/[^\p{L}\p{N} _-]+/gu, '').trim() || 'calcul') + '.png';
     captureBlob = null; c.toBlob(b => { captureBlob = b; }, 'image/png');
     openEditId = null; renderRoll();
     captureBox.hidden = false; $('capture-back').focus();
   }
   $('capture-back').addEventListener('click', () => { captureBox.hidden = true; });
+  $('m-capture').addEventListener('click', () => openCapture(null));
   $('capture-share').addEventListener('click', () => {
     if (!captureBlob){ toast('Image en préparation, réessayez'); return; }
     const file = new File([captureBlob], captureName, {type:'image/png'});

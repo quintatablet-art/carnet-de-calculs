@@ -38,6 +38,10 @@ definitions:
         /usr/libexec/PlistBuddy -c "Set :CFBundleDevelopmentRegion fr" "$PLIST" || true
         /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName Carnet de calculs" "$PLIST" || /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string Carnet de calculs" "$PLIST"
         /usr/libexec/PlistBuddy -c "Add :ITSAppUsesNonExemptEncryption bool false" "$PLIST" || true
+        # Langues de l'app : sans cette liste, l'iPhone annoncerait toujours le français à la page
+        /usr/libexec/PlistBuddy -c "Delete :CFBundleLocalizations" "$PLIST" || true
+        /usr/libexec/PlistBuddy -c "Add :CFBundleLocalizations array" "$PLIST"
+        for L in fr en es pt de it; do /usr/libexec/PlistBuddy -c "Add :CFBundleLocalizations: string $L" "$PLIST"; done
         # Photos jointes aux calculs et images des calculs : messages demandés par Apple (sinon l'app se ferme)
         /usr/libexec/PlistBuddy -c "Add :NSCameraUsageDescription string Pour prendre une photo et la joindre à un calcul." "$PLIST" || true
         /usr/libexec/PlistBuddy -c "Add :NSPhotoLibraryUsageDescription string Pour choisir une photo et la joindre à un calcul." "$PLIST" || true

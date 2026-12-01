@@ -92,6 +92,10 @@ button{font-family:inherit}
 .vphotos:empty{display:none}
 #photo-view{z-index:22}
 #rec{z-index:24}
+.langs{display:flex; flex-direction:column; gap:6px}
+.lang-b{display:flex; justify-content:space-between; align-items:center; text-align:left; background:var(--bg); border:1px solid var(--line); border-radius:12px;
+  padding:12px 14px; font:500 16px var(--f-ui); color:var(--fg); cursor:pointer}
+.lang-b.on{background:var(--op); border-color:var(--accent); color:var(--op-fg); font-weight:600}
 .vmedia{display:flex; flex-direction:column; gap:10px}
 .vmedia:empty{display:none}
 .mitem{background:var(--paper); border:1px solid var(--line); border-radius:14px; padding:10px; display:flex; flex-direction:column; gap:8px}
@@ -226,6 +230,7 @@ button{font-family:inherit}
       <button id="m-share">Partager la feuille</button>
       <button id="m-capture">Capture d’écran de la feuille</button>
       <button id="m-copy">Copier la feuille</button>
+      <button id="m-lang">🌐 Langue</button>
       <button id="m-clear" class="danger">Vider la feuille</button>
       <button id="m-delete" class="danger">Supprimer la feuille</button>
     </div>
@@ -290,6 +295,15 @@ button{font-family:inherit}
     <input class="field" id="rename-input" type="text" maxlength="40" autocomplete="off" aria-label="Nom de la feuille">
     <div class="row"><button type="button" class="btn" id="rename-cancel">Annuler</button><button type="submit" class="btn primary">Enregistrer</button></div>
   </form>
+</div>
+
+<!-- Langue de l'app -->
+<div class="overlay center" id="lang-box" hidden>
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="lang-title">
+    <h2 id="lang-title">Langue</h2>
+    <div class="langs" id="menu-langs"></div>
+    <div class="row"><button type="button" class="btn" id="lang-cancel">Annuler</button></div>
+  </div>
 </div>
 
 <!-- Page : partager la feuille -->
@@ -390,15 +404,54 @@ button{font-family:inherit}
   const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
+  /* ---------- Langues ---------- */
+  // Chaque ligne : [français, anglais, espagnol, portugais, allemand, italien]
+  const I18N_ROWS = [["Toutes les feuilles", "All sheets", "Todas las hojas", "Todas as folhas", "Alle Blätter", "Tutti i fogli"], ["Carnet de calculs", "Calc Notebook", "Cuaderno de cálculos", "Caderno de cálculos", "Rechenheft", "Quaderno dei calcoli"], ["Options de la feuille", "Sheet options", "Opciones de la hoja", "Opções da folha", "Blattoptionen", "Opzioni del foglio"], ["Renommer la feuille", "Rename sheet", "Cambiar el nombre", "Renomear folha", "Blatt umbenennen", "Rinomina foglio"], ["Ajouter une ligne de texte", "Add a line of text", "Añadir una línea de texto", "Adicionar uma linha de texto", "Textzeile hinzufügen", "Aggiungi una riga di testo"], ["Partager la feuille", "Share sheet", "Compartir la hoja", "Compartilhar folha", "Blatt teilen", "Condividi foglio"], ["Capture d’écran de la feuille", "Screenshot of the sheet", "Captura de la hoja", "Captura de tela da folha", "Bildschirmfoto des Blatts", "Screenshot del foglio"], ["Copier la feuille", "Copy sheet", "Copiar la hoja", "Copiar folha", "Blatt kopieren", "Copia foglio"], ["Vider la feuille", "Clear sheet", "Vaciar la hoja", "Limpar folha", "Blatt leeren", "Svuota foglio"], ["Supprimer la feuille", "Delete sheet", "Eliminar la hoja", "Excluir folha", "Blatt löschen", "Elimina foglio"], ["🌐 Langue", "🌐 Language", "🌐 Idioma", "🌐 Idioma", "🌐 Sprache", "🌐 Lingua"], ["Langue", "Language", "Idioma", "Idioma", "Sprache", "Lingua"], ["Langue changée", "Language changed", "Idioma cambiado", "Idioma alterado", "Sprache geändert", "Lingua cambiata"], ["Feuilles", "Sheets", "Hojas", "Folhas", "Blätter", "Fogli"], ["Modification d'un calcul : appuyez sur = pour remplacer", "Editing a calculation: press = to replace", "Editando un cálculo: pulsa = para reemplazar", "Editando um cálculo: toque em = para substituir", "Rechnung wird bearbeitet: = drücken zum Ersetzen", "Modifica di un calcolo: premi = per sostituire"], ["Supprimer ce nombre", "Delete this number", "Eliminar este número", "Excluir este número", "Diese Zahl löschen", "Elimina questo numero"], ["Annuler", "Cancel", "Cancelar", "Cancelar", "Abbrechen", "Annulla"], ["Note", "Note", "Nota", "Nota", "Notiz", "Nota"], ["Note du calcul", "Calculation note", "Nota del cálculo", "Nota do cálculo", "Notiz zur Rechnung", "Nota del calcolo"], ["Valider", "OK", "Aceptar", "OK", "OK", "OK"], ["Effacer", "Clear", "Borrar", "Limpar", "Löschen", "Cancella"], ["Effacer le dernier chiffre", "Delete last digit", "Borrar el último dígito", "Apagar o último dígito", "Letzte Ziffer löschen", "Cancella l’ultima cifra"], ["Pourcentage", "Percent", "Porcentaje", "Porcentagem", "Prozent", "Percentuale"], ["Diviser", "Divide", "Dividir", "Dividir", "Teilen", "Dividi"], ["Multiplier", "Multiply", "Multiplicar", "Multiplicar", "Multiplizieren", "Moltiplica"], ["Soustraire", "Subtract", "Restar", "Subtrair", "Subtrahieren", "Sottrai"], ["Additionner", "Add", "Sumar", "Somar", "Addieren", "Somma"], ["Virgule", "Decimal point", "Coma decimal", "Vírgula", "Komma", "Virgola"], ["Égal", "Equals", "Igual", "Igual", "Gleich", "Uguale"], ["Rechercher une note ou un nombre", "Search a note or a number", "Buscar una nota o un número", "Pesquisar uma nota ou um número", "Notiz oder Zahl suchen", "Cerca una nota o un numero"], ["Rechercher", "Search", "Buscar", "Pesquisar", "Suchen", "Cerca"], ["Nouvelle feuille", "New sheet", "Nueva hoja", "Nova folha", "Neues Blatt", "Nuovo foglio"], ["Nom de la feuille", "Sheet name", "Nombre de la hoja", "Nome da folha", "Name des Blatts", "Nome del foglio"], ["Enregistrer", "Save", "Guardar", "Salvar", "Speichern", "Salva"], ["‹ Retour", "‹ Back", "‹ Volver", "‹ Voltar", "‹ Zurück", "‹ Indietro"], ["Copier le texte", "Copy text", "Copiar el texto", "Copiar texto", "Text kopieren", "Copia il testo"], ["Autres applis…", "Other apps…", "Otras apps…", "Outros apps…", "Andere Apps…", "Altre app…"], ["E-mail", "Email", "Correo", "E-mail", "E-Mail", "E-mail"], ["Si un bouton n'ouvre rien, utilisez « Copier le texte » puis collez-le dans le message de votre choix.", "If a button opens nothing, use “Copy text” and paste it into any message.", "Si un botón no abre nada, usa «Copiar el texto» y pégalo en el mensaje que quieras.", "Se um botão não abrir nada, use “Copiar texto” e cole na mensagem que quiser.", "Wenn ein Knopf nichts öffnet, „Text kopieren“ nutzen und in eine Nachricht einfügen.", "Se un pulsante non apre nulla, usa «Copia il testo» e incollalo nel messaggio che vuoi."], ["Ce qui sera envoyé", "What will be sent", "Lo que se enviará", "O que será enviado", "Was gesendet wird", "Cosa verrà inviato"], ["Photo du calcul", "Calculation photo", "Foto del cálculo", "Foto do cálculo", "Foto der Rechnung", "Foto del calcolo"], ["Supprimer la photo", "Delete photo", "Eliminar la foto", "Excluir foto", "Foto löschen", "Elimina foto"], ["Photo jointe au calcul", "Photo attached to the calculation", "Foto adjunta al cálculo", "Foto anexada ao cálculo", "Foto zur Rechnung", "Foto allegata al calcolo"], ["Enregistrement vocal", "Voice recording", "Grabación de voz", "Gravação de voz", "Sprachaufnahme", "Registrazione vocale"], ["Parlez, puis appuyez sur « Arrêter et garder ».", "Speak, then tap “Stop and keep”.", "Habla y luego pulsa «Detener y guardar».", "Fale e depois toque em “Parar e guardar”.", "Sprechen, dann „Stoppen und behalten“ tippen.", "Parla, poi tocca «Ferma e tieni»."], ["Arrêter et garder", "Stop and keep", "Detener y guardar", "Parar e guardar", "Stoppen und behalten", "Ferma e tieni"], ["Image du calcul", "Calculation image", "Imagen del cálculo", "Imagem do cálculo", "Bild der Rechnung", "Immagine del calcolo"], ["Partager ou enregistrer l’image", "Share or save the image", "Compartir o guardar la imagen", "Compartilhar ou salvar a imagem", "Bild teilen oder speichern", "Condividi o salva l’immagine"], ["Vous pouvez aussi rester appuyé sur l’image pour l’enregistrer dans vos photos.", "You can also press and hold the image to save it to your photos.", "También puedes mantener pulsada la imagen para guardarla en tus fotos.", "Você também pode manter a imagem pressionada para salvá-la nas suas fotos.", "Du kannst das Bild auch gedrückt halten, um es in deinen Fotos zu speichern.", "Puoi anche tenere premuta l’immagine per salvarla nelle tue foto."], ["Texte", "Text", "Texto", "Texto", "Text", "Testo"], ["Écrivez le texte de cette ligne…", "Write the text for this line…", "Escribe el texto de esta línea…", "Escreva o texto desta linha…", "Text für diese Zeile schreiben…", "Scrivi il testo di questa riga…"], ["Les changements sont enregistrés pendant que vous écrivez.", "Changes are saved as you type.", "Los cambios se guardan mientras escribes.", "As alterações são salvas enquanto você escreve.", "Änderungen werden beim Schreiben gespeichert.", "Le modifiche vengono salvate mentre scrivi."], ["Photos, vidéos et sons du calcul", "Photos, videos and sounds", "Fotos, vídeos y sonidos del cálculo", "Fotos, vídeos e sons do cálculo", "Fotos, Videos und Töne der Rechnung", "Foto, video e suoni del calcolo"], ["Rien pour l’instant : utilisez les boutons ci-dessous.", "Nothing yet: use the buttons below.", "Nada por ahora: usa los botones de abajo.", "Nada por enquanto: use os botões abaixo.", "Noch nichts: Knöpfe unten benutzen.", "Ancora niente: usa i pulsanti qui sotto."], ["📷 Prendre une photo", "📷 Take a photo", "📷 Hacer una foto", "📷 Tirar uma foto", "📷 Foto aufnehmen", "📷 Scatta una foto"], ["🎬 Mettre une vidéo", "🎬 Add a video", "🎬 Añadir un vídeo", "🎬 Adicionar um vídeo", "🎬 Video hinzufügen", "🎬 Aggiungi un video"], ["🎥 Enregistrement vidéo", "🎥 Record video", "🎥 Grabar vídeo", "🎥 Gravar vídeo", "🎥 Video aufnehmen", "🎥 Registra video"], ["🎤 Enregistrement vocal", "🎤 Voice recording", "🎤 Grabación de voz", "🎤 Gravação de voz", "🎤 Sprachaufnahme", "🎤 Registrazione vocale"], ["+ texte", "+ text", "+ texto", "+ texto", "+ Text", "+ testo"], ["Modifier le texte : {0}", "Edit text: {0}", "Editar texto: {0}", "Editar texto: {0}", "Text bearbeiten: {0}", "Modifica testo: {0}"], ["Ajouter un texte à ce nombre", "Add text to this number", "Añadir texto a este número", "Adicionar texto a este número", "Text zu dieser Zahl hinzufügen", "Aggiungi testo a questo numero"], ["Voir le texte en entier", "See full text", "Ver el texto completo", "Ver o texto completo", "Ganzen Text ansehen", "Vedi il testo completo"], ["+ note", "+ note", "+ nota", "+ nota", "+ Notiz", "+ nota"], ["Voir les photos, vidéos et sons de ce calcul", "See this calculation’s photos, videos and sounds", "Ver fotos, vídeos y sonidos de este cálculo", "Ver fotos, vídeos e sons deste cálculo", "Fotos, Videos und Töne dieser Rechnung ansehen", "Vedi foto, video e suoni di questo calcolo"], ["+ Ajouter après le résultat", "+ Add after the result", "+ Añadir tras el resultado", "+ Adicionar após o resultado", "+ Nach dem Ergebnis hinzufügen", "+ Aggiungi dopo il risultato"], ["Ajouter après le résultat", "Add after the result", "Añadir tras el resultado", "Adicionar após o resultado", "Nach dem Ergebnis hinzufügen", "Aggiungi dopo il risultato"], ["aujourd’hui à {0}", "today at {0}", "hoy a las {0}", "hoje às {0}", "heute um {0}", "oggi alle {0}"], ["hier à {0}", "yesterday at {0}", "ayer a las {0}", "ontem às {0}", "gestern um {0}", "ieri alle {0}"], ["le {0} à {1}", "on {0} at {1}", "el {0} a las {1}", "em {0} às {1}", "am {0} um {1}", "il {0} alle {1}"], ["Note créée {0}", "Note created {0}", "Nota creada {0}", "Nota criada {0}", "Notiz erstellt {0}", "Nota creata {0}"], ["Calcul créé {0} (date de la note inconnue)", "Calculation created {0} (note date unknown)", "Cálculo creado {0} (fecha de la nota desconocida)", "Cálculo criado {0} (data da nota desconhecida)", "Rechnung erstellt {0} (Datum der Notiz unbekannt)", "Calcolo creato {0} (data della nota sconosciuta)"], ["Calcul créé {0} · pas encore de note", "Calculation created {0} · no note yet", "Cálculo creado {0} · aún sin nota", "Cálculo criado {0} · ainda sem nota", "Rechnung erstellt {0} · noch keine Notiz", "Calcolo creato {0} · ancora nessuna nota"], ["Date inconnue : note écrite avant la mise à jour", "Unknown date: note written before the update", "Fecha desconocida: nota escrita antes de la actualización", "Data desconhecida: nota escrita antes da atualização", "Datum unbekannt: Notiz vor dem Update geschrieben", "Data sconosciuta: nota scritta prima dell’aggiornamento"], ["Date inconnue : calcul fait avant la mise à jour", "Unknown date: calculation made before the update", "Fecha desconocida: cálculo hecho antes de la actualización", "Data desconhecida: cálculo feito antes da atualização", "Datum unbekannt: Rechnung vor dem Update erstellt", "Data sconosciuta: calcolo fatto prima dell’aggiornamento"], ["Texte…", "Text…", "Texto…", "Texto…", "Text…", "Testo…"], ["Ligne de texte", "Line of text", "Línea de texto", "Linha de texto", "Textzeile", "Riga di testo"], ["Modifier ce calcul ou sa note", "Edit this calculation or its note", "Editar este cálculo o su nota", "Editar este cálculo ou sua nota", "Diese Rechnung oder Notiz bearbeiten", "Modifica questo calcolo o la sua nota"], ["Note de ce calcul", "Note for this calculation", "Nota de este cálculo", "Nota deste cálculo", "Notiz zu dieser Rechnung", "Nota di questo calcolo"], ["Note enregistrée", "Note saved", "Nota guardada", "Nota salva", "Notiz gespeichert", "Nota salvata"], ["Reprendre le résultat", "Reuse the result", "Reutilizar el resultado", "Reutilizar o resultado", "Ergebnis übernehmen", "Riprendi il risultato"], ["Supprimer", "Delete", "Eliminar", "Excluir", "Löschen", "Elimina"], ["Calcul supprimé", "Calculation deleted", "Cálculo eliminado", "Cálculo excluído", "Rechnung gelöscht", "Calcolo eliminato"], ["Prendre une photo", "Take a photo", "Hacer una foto", "Tirar uma foto", "Foto aufnehmen", "Scatta una foto"], ["Capture d’écran", "Screenshot", "Captura", "Captura de tela", "Bildschirmfoto", "Screenshot"], ["Mettre une vidéo", "Add a video", "Añadir un vídeo", "Adicionar um vídeo", "Video hinzufügen", "Aggiungi un video"], ["Enregistrement vidéo", "Record video", "Grabar vídeo", "Gravar vídeo", "Video aufnehmen", "Registra video"], ["Exemple", "Example", "Ejemplo", "Exemplo", "Beispiel", "Esempio"], ["Feuille de démonstration, modifiable ou supprimable.", "Demo sheet, you can edit or delete it.", "Hoja de demostración, puedes editarla o eliminarla.", "Folha de demonstração, pode ser editada ou excluída.", "Beispielblatt, bearbeitbar oder löschbar.", "Foglio di esempio, modificabile o eliminabile."], ["Total des {0} calculs", "Total of {0} calculations", "Total de {0} cálculos", "Total de {0} cálculos", "Summe von {0} Rechnungen", "Totale di {0} calcoli"], ["Feuille vide. Tapez un calcul sur le pavé puis =. Le bouton « Note » ajoute un libellé à côté du résultat. Ensuite, touchez un nombre du calcul pour le changer.", "Empty sheet. Type a calculation on the keypad, then =. The “Note” button adds a label next to the result. Then tap any number in the calculation to change it.", "Hoja vacía. Escribe un cálculo en el teclado y pulsa =. El botón «Nota» añade una etiqueta junto al resultado. Luego toca un número del cálculo para cambiarlo.", "Folha vazia. Digite um cálculo no teclado e toque em =. O botão “Nota” adiciona um rótulo ao lado do resultado. Depois toque num número do cálculo para alterá-lo.", "Leeres Blatt. Rechnung eintippen, dann =. Der Knopf „Notiz“ fügt eine Beschriftung neben dem Ergebnis hinzu. Dann eine Zahl antippen, um sie zu ändern.", "Foglio vuoto. Digita un calcolo sul tastierino, poi =. Il pulsante «Nota» aggiunge un’etichetta accanto al risultato. Poi tocca un numero del calcolo per cambiarlo."], ["Modification", "Editing", "Editando", "Editando", "Bearbeitung", "Modifica"], ["En cours", "In progress", "En curso", "Em andamento", "Läuft", "In corso"], ["Erreur", "Error", "Error", "Erro", "Fehler", "Errore"], ["Résultat", "Result", "Resultado", "Resultado", "Ergebnis", "Risultato"], ["+ Texte", "+ Text", "+ Texto", "+ Texto", "+ Text", "+ Testo"], ["Modifier : {0}", "Edit: {0}", "Editar: {0}", "Editar: {0}", "Bearbeiten: {0}", "Modifica: {0}"], ["Division par zéro", "Division by zero", "División por cero", "Divisão por zero", "Division durch null", "Divisione per zero"], ["Nouveau nombre", "New number", "Nuevo número", "Novo número", "Neue Zahl", "Nuovo numero"], ["Tapez le nombre à ajouter (+ − × ÷ pour l’opération), puis =", "Type the number to add (+ − × ÷ for the operation), then =", "Escribe el número a añadir (+ − × ÷ para la operación) y luego =", "Digite o número a adicionar (+ − × ÷ para a operação) e depois =", "Zahl eingeben (+ − × ÷ für die Rechenart), dann =", "Digita il numero da aggiungere (+ − × ÷ per l’operazione), poi ="], ["Tapez pour compléter le nombre (⌫ pour effacer), = pour valider, × rouge pour le supprimer", "Type to complete the number (⌫ to erase), = to confirm, red × to delete it", "Escribe para completar el número (⌫ para borrar), = para confirmar, × rojo para eliminarlo", "Digite para completar o número (⌫ para apagar), = para confirmar, × vermelho para excluí-lo", "Tippen, um die Zahl zu ergänzen (⌫ zum Löschen), = zum Bestätigen, rotes × zum Entfernen", "Digita per completare il numero (⌫ per cancellare), = per confermare, × rossa per eliminarlo"], ["Texte pour ce résultat (ex. Sous-total)", "Text for this result (e.g. Subtotal)", "Texto para este resultado (ej. Subtotal)", "Texto para este resultado (ex. Subtotal)", "Text für dieses Ergebnis (z. B. Zwischensumme)", "Testo per questo risultato (es. Subtotale)"], ["Texte du résultat enregistré", "Result text saved", "Texto del resultado guardado", "Texto do resultado salvo", "Ergebnistext gespeichert", "Testo del risultato salvato"], ["Texte pour ce nombre (ex. Largeur)", "Text for this number (e.g. Width)", "Texto para este número (ej. Ancho)", "Texto para este número (ex. Largura)", "Text für diese Zahl (z. B. Breite)", "Testo per questo numero (es. Larghezza)"], ["Texte du nombre enregistré", "Number text saved", "Texto del número guardado", "Texto do número salvo", "Zahlentext gespeichert", "Testo del numero salvato"], ["Note du calcul qui vient d’être fait", "Note for the calculation just made", "Nota del cálculo recién hecho", "Nota do cálculo que acabou de ser feito", "Notiz zur gerade erstellten Rechnung", "Nota del calcolo appena fatto"], ["Note du prochain calcul (ex. Carrelage)", "Note for the next calculation (e.g. Tiles)", "Nota del próximo cálculo (ej. Azulejos)", "Nota do próximo cálculo (ex. Azulejos)", "Notiz zur nächsten Rechnung (z. B. Fliesen)", "Nota del prossimo calcolo (es. Piastrelle)"], ["Note prête pour le prochain calcul", "Note ready for the next calculation", "Nota lista para el próximo cálculo", "Nota pronta para o próximo cálculo", "Notiz bereit für die nächste Rechnung", "Nota pronta per il prossimo calcolo"], ["Division par zéro impossible", "Can’t divide by zero", "No se puede dividir por cero", "Não é possível dividir por zero", "Division durch null nicht möglich", "Impossibile dividere per zero"], ["Astuce : appuyez sur + − × ÷ pour continuer ce calcul, ou touchez un nombre pour le modifier.", "Tip: press + − × ÷ to continue this calculation, or tap a number to change it.", "Consejo: pulsa + − × ÷ para continuar este cálculo o toca un número para cambiarlo.", "Dica: toque em + − × ÷ para continuar este cálculo ou toque num número para alterá-lo.", "Tipp: + − × ÷ drücken, um weiterzurechnen, oder eine Zahl antippen, um sie zu ändern.", "Suggerimento: premi + − × ÷ per continuare il calcolo o tocca un numero per cambiarlo."], ["Division par zéro impossible : nombre conservé", "Can’t divide by zero: number kept", "No se puede dividir por cero: número conservado", "Não é possível dividir por zero: número mantido", "Division durch null nicht möglich: Zahl behalten", "Impossibile dividere per zero: numero mantenuto"], ["Nombre supprimé, résultat : {0}", "Number deleted, result: {0}", "Número eliminado, resultado: {0}", "Número excluído, resultado: {0}", "Zahl gelöscht, Ergebnis: {0}", "Numero eliminato, risultato: {0}"], ["Division par zéro impossible : nombre non modifié", "Can’t divide by zero: number unchanged", "No se puede dividir por cero: número sin cambios", "Não é possível dividir por zero: número não alterado", "Division durch null nicht möglich: Zahl unverändert", "Impossibile dividere per zero: numero invariato"], ["Résultat mis à jour : {0}", "Result updated: {0}", "Resultado actualizado: {0}", "Resultado atualizado: {0}", "Ergebnis aktualisiert: {0}", "Risultato aggiornato: {0}"], ["Nombre du calcul", "Number in the calculation", "Número del cálculo", "Número do cálculo", "Zahl der Rechnung", "Numero del calcolo"], ["Nombre ajouté après le résultat", "Number added after the result", "Número añadido tras el resultado", "Número adicionado após o resultado", "Nach dem Ergebnis hinzugefügte Zahl", "Numero aggiunto dopo il risultato"], ["Résultat intermédiaire", "Subtotal", "Resultado intermedio", "Resultado intermediário", "Zwischenergebnis", "Risultato intermedio"], ["Total du calcul", "Calculation total", "Total del cálculo", "Total do cálculo", "Summe der Rechnung", "Totale del calcolo"], ["Voir la photo {0}", "See photo {0}", "Ver foto {0}", "Ver foto {0}", "Foto {0} ansehen", "Vedi foto {0}"], ["Texte enregistré", "Text saved", "Texto guardado", "Texto salvo", "Text gespeichert", "Testo salvato"], ["Appuyez sur + puis un nombre pour l’ajouter à ce résultat", "Press + then a number to add it to this result", "Pulsa + y luego un número para añadirlo a este resultado", "Toque em + e depois num número para somá-lo a este resultado", "+ und dann eine Zahl drücken, um sie zu diesem Ergebnis zu addieren", "Premi + e poi un numero per aggiungerlo a questo risultato"], ["Total : {0}", "Total: {0}", "Total: {0}", "Total: {0}", "Summe: {0}", "Totale: {0}"], ["Copie automatique impossible ici : le texte est sélectionné, copiez-le avec votre téléphone", "Automatic copy isn’t possible here: the text is selected, copy it with your phone", "La copia automática no es posible aquí: el texto está seleccionado, cópialo con tu teléfono", "Cópia automática impossível aqui: o texto está selecionado, copie-o com o seu telefone", "Automatisches Kopieren geht hier nicht: Der Text ist markiert, kopiere ihn mit deinem Telefon", "Copia automatica impossibile qui: il testo è selezionato, copialo con il telefono"], ["Partager « {0} »", "Share “{0}”", "Compartir «{0}»", "Compartilhar “{0}”", "„{0}“ teilen", "Condividi «{0}»"], ["Ce partage ne marche pas ici : utilisez « Copier le texte » ou une des applis", "This sharing doesn’t work here: use “Copy text” or one of the apps", "Esto no funciona aquí: usa «Copiar el texto» o una de las apps", "Este compartilhamento não funciona aqui: use “Copiar texto” ou um dos apps", "Teilen funktioniert hier nicht: „Text kopieren“ oder eine der Apps nutzen", "Questa condivisione non funziona qui: usa «Copia il testo» o una delle app"], ["Feuille copiée, prête à coller", "Sheet copied, ready to paste", "Hoja copiada, lista para pegar", "Folha copiada, pronta para colar", "Blatt kopiert, bereit zum Einfügen", "Foglio copiato, pronto da incollare"], ["Feuille copiée : collez-la dans un message", "Sheet copied: paste it into a message", "Hoja copiada: pégala en un mensaje", "Folha copiada: cole numa mensagem", "Blatt kopiert: in eine Nachricht einfügen", "Foglio copiato: incollalo in un messaggio"], ["Mémoire pleine : supprimez des photos avant d’en ajouter", "Storage full: delete some photos before adding more", "Memoria llena: elimina fotos antes de añadir más", "Memória cheia: exclua fotos antes de adicionar mais", "Speicher voll: erst Fotos löschen", "Memoria piena: elimina delle foto prima di aggiungerne"], ["Photo ajoutée au calcul", "Photo added to the calculation", "Foto añadida al cálculo", "Foto adicionada ao cálculo", "Foto zur Rechnung hinzugefügt", "Foto aggiunta al calcolo"], ["Impossible de lire cette photo", "Can’t read this photo", "No se puede leer esta foto", "Não foi possível ler esta foto", "Foto kann nicht gelesen werden", "Impossibile leggere questa foto"], ["Photo supprimée", "Photo deleted", "Foto eliminada", "Foto excluída", "Foto gelöscht", "Foto eliminata"], ["Enregistrement vocal ajouté", "Voice recording added", "Grabación de voz añadida", "Gravação de voz adicionada", "Sprachaufnahme hinzugefügt", "Registrazione vocale aggiunta"], ["Vidéo ajoutée au calcul", "Video added to the calculation", "Vídeo añadido al cálculo", "Vídeo adicionado ao cálculo", "Video zur Rechnung hinzugefügt", "Video aggiunto al calcolo"], ["Plus assez de place sur le téléphone pour garder ce fichier", "Not enough space on the phone to keep this file", "No hay espacio suficiente en el teléfono para este archivo", "Não há espaço suficiente no telefone para este arquivo", "Nicht genug Platz auf dem Telefon für diese Datei", "Spazio insufficiente sul telefono per questo file"], ["Les vidéos ne peuvent pas être gardées ici", "Videos can’t be kept here", "Los vídeos no se pueden guardar aquí", "Os vídeos não podem ser guardados aqui", "Videos können hier nicht gespeichert werden", "I video non possono essere salvati qui"], ["Vidéo trop longue (300 Mo au plus)", "Video too long (300 MB max)", "Vídeo demasiado largo (300 MB máx.)", "Vídeo longo demais (300 MB no máximo)", "Video zu lang (max. 300 MB)", "Video troppo lungo (massimo 300 MB)"], ["🎬 Vidéo {0}", "🎬 Video {0}", "🎬 Vídeo {0}", "🎬 Vídeo {0}", "🎬 Video {0}", "🎬 Video {0}"], ["🎤 Enregistrement vocal {0}", "🎤 Voice recording {0}", "🎤 Grabación de voz {0}", "🎤 Gravação de voz {0}", "🎤 Sprachaufnahme {0}", "🎤 Registrazione vocale {0}"], ["Fichier introuvable.", "File not found.", "Archivo no encontrado.", "Arquivo não encontrado.", "Datei nicht gefunden.", "File non trovato."], ["Lecture impossible.", "Can’t play.", "No se puede reproducir.", "Não é possível reproduzir.", "Wiedergabe nicht möglich.", "Impossibile riprodurre."], ["Vidéo supprimée", "Video deleted", "Vídeo eliminado", "Vídeo excluído", "Video gelöscht", "Video eliminato"], ["Enregistrement supprimé", "Recording deleted", "Grabación eliminada", "Gravação excluída", "Aufnahme gelöscht", "Registrazione eliminata"], ["L’enregistrement vocal ne marche pas ici", "Voice recording doesn’t work here", "La grabación de voz no funciona aquí", "A gravação de voz não funciona aqui", "Sprachaufnahme funktioniert hier nicht", "La registrazione vocale non funziona qui"], ["Micro refusé : autorisez-le dans les réglages du téléphone", "Microphone denied: allow it in the phone settings", "Micrófono denegado: permítelo en los ajustes del teléfono", "Microfone negado: permita nos ajustes do telefone", "Mikrofon verweigert: in den Telefoneinstellungen erlauben", "Microfono negato: consentilo nelle impostazioni del telefono"], ["Feuille vide", "Empty sheet", "Hoja vacía", "Folha vazia", "Leeres Blatt", "Foglio vuoto"], ["Feuille", "Sheet", "Hoja", "Folha", "Blatt", "Foglio"], ["Image de la feuille", "Sheet image", "Imagen de la hoja", "Imagem da folha", "Bild des Blatts", "Immagine del foglio"], ["Image en préparation, réessayez", "Image being prepared, try again", "Imagen en preparación, inténtalo de nuevo", "Imagem em preparação, tente novamente", "Bild wird vorbereitet, bitte erneut versuchen", "Immagine in preparazione, riprova"], ["Restez appuyé sur l’image pour l’enregistrer", "Press and hold the image to save it", "Mantén pulsada la imagen para guardarla", "Mantenha a imagem pressionada para salvá-la", "Bild gedrückt halten zum Speichern", "Tieni premuta l’immagine per salvarla"], ["Image enregistrée", "Image saved", "Imagen guardada", "Imagem salva", "Bild gespeichert", "Immagine salvata"], ["Feuille vidée", "Sheet cleared", "Hoja vaciada", "Folha limpa", "Blatt geleert", "Foglio svuotato"], ["« {0} » supprimée", "“{0}” deleted", "«{0}» eliminada", "“{0}” excluída", "„{0}“ gelöscht", "«{0}» eliminato"], ["Feuille {0}", "Sheet {0}", "Hoja {0}", "Folha {0}", "Blatt {0}", "Foglio {0}"], ["Sans nom", "Untitled", "Sin nombre", "Sem nome", "Ohne Namen", "Senza nome"], ["+ Feuille", "+ Sheet", "+ Hoja", "+ Folha", "+ Blatt", "+ Foglio"], ["Feuille créée. Touchez son onglet pour la renommer.", "Sheet created. Tap its tab to rename it.", "Hoja creada. Toca su pestaña para cambiarle el nombre.", "Folha criada. Toque na aba para renomeá-la.", "Blatt erstellt. Reiter antippen zum Umbenennen.", "Foglio creato. Tocca la sua scheda per rinominarlo."], ["Modifier le nombre {0}", "Edit number {0}", "Editar el número {0}", "Editar o número {0}", "Zahl {0} bearbeiten", "Modifica il numero {0}"], ["Continuer à partir du résultat {0}", "Continue from result {0}", "Continuar desde el resultado {0}", "Continuar a partir do resultado {0}", "Vom Ergebnis {0} weiterrechnen", "Continua dal risultato {0}"], ["{0} calcul", "{0} calculation", "{0} cálculo", "{0} cálculo", "{0} Rechnung", "{0} calcolo"], ["{0} calculs", "{0} calculations", "{0} cálculos", "{0} cálculos", "{0} Rechnungen", "{0} calcoli"], ["Aucune feuille ne correspond.", "No sheet matches.", "Ninguna hoja coincide.", "Nenhuma folha corresponde.", "Kein Blatt gefunden.", "Nessun foglio corrisponde."], ["Travaux cuisine", "Kitchen works", "Obras de cocina", "Reforma da cozinha", "Küchenumbau", "Lavori cucina"], ["Peinture mur du fond", "Back wall paint", "Pintura pared del fondo", "Pintura da parede do fundo", "Farbe Rückwand", "Pittura parete di fondo"], ["Carrelage", "Tiles", "Azulejos", "Azulejos", "Fliesen", "Piastrelle"], ["Plinthes", "Skirting boards", "Zócalos", "Rodapés", "Sockelleisten", "Battiscopa"], ["Demander un devis pour la pose.", "Ask for a quote for installation.", "Pedir un presupuesto para la instalación.", "Pedir um orçamento para a instalação.", "Angebot für die Montage anfragen.", "Chiedere un preventivo per la posa."], ["Restaurant", "Restaurant", "Restaurante", "Restaurante", "Restaurant", "Ristorante"], ["Part de chacun", "Each person’s share", "Parte de cada uno", "Parte de cada um", "Anteil pro Person", "Quota a testa"], ["Avec pourboire", "With tip", "Con propina", "Com gorjeta", "Mit Trinkgeld", "Con mancia"]];
+  const LANGS = {fr:'Français', en:'English', es:'Español', pt:'Português', de:'Deutsch', it:'Italiano'};
+  const LANG_ORDER = ['fr', 'en', 'es', 'pt', 'de', 'it'];
+  const LOCALES = {fr:'fr-FR', en:'en-US', es:'es-ES', pt:'pt-BR', de:'de-DE', it:'it-IT'};
+  const I18N = {};
+  LANG_ORDER.forEach((l, i) => { I18N[l] = {}; I18N_ROWS.forEach(r => { I18N[l][r[0]] = r[i]; }); });
+  const savedLang = (() => { try { return localStorage.getItem('calc-langue'); } catch(x){ return null; } })();
+  // Au premier lancement : la langue du téléphone si l'app la connaît, sinon le français
+  let lang = LANGS[savedLang] ? savedLang : ((navigator.languages || [navigator.language || 'fr']).map(x => String(x).slice(0, 2).toLowerCase()).find(x => LANGS[x]) || 'fr');
+  const tr = (s, ...a) => String((I18N[lang] && I18N[lang][s]) || s).replace(/\{(\d)\}/g, (m, i) => a[+i]);
+  const locale = () => LOCALES[lang] || 'fr-FR';
+  // séparateurs des nombres : 1 234,5 (fr) · 1,234.5 (en) · 1.234,5 (es, pt, de, it)
+  const NUM = {d:',', g:'\u202F'};
+  function setNumFormat(){
+    if (lang === 'fr'){ NUM.d = ','; NUM.g = '\u202F'; }
+    else if (lang === 'en'){ NUM.d = '.'; NUM.g = ','; }
+    else { NUM.d = ','; NUM.g = '.'; }
+  }
+  setNumFormat();
+  // Textes fixes de la page : on garde le français d'origine pour pouvoir retraduire à chaque changement
+  const STATIC = [];
+  (function captureStatic(){
+    const skip = new Set(['roll', 'tabs', 'sheets', 'big', 'pv', 'rec-time', 'share-text', 'toast-msg', 'note-date', 'viewer-date', 'viewer-kind', 'viewer-num', 'viewer-calc', 'menu-langs']);
+    document.querySelectorAll('body *').forEach(node => {
+      if (node.closest && [...skip].some(id => node.closest('#' + id))) return;
+      if (node.tagName === 'SCRIPT' || node.tagName === 'STYLE') return;
+      if (!node.children.length && /\p{L}/u.test(node.textContent)) STATIC.push([node, 'text', node.textContent.trim()]);
+      ['placeholder', 'aria-label', 'alt'].forEach(a => { const v = node.getAttribute(a); if (v && /\p{L}/u.test(v)) STATIC.push([node, a, v]); });
+    });
+  })();
+  function applyStatic(){
+    STATIC.forEach(([node, what, fr]) => { if (what === 'text') node.textContent = tr(fr); else node.setAttribute(what, tr(fr)); });
+    document.documentElement.lang = lang;
+    const dot = document.getElementById('k-dot'); if (dot) dot.textContent = NUM.d;
+  }
+  applyStatic();
+
   /* ---------- Nombres à la française ---------- */
   function fmt(s){
     s = String(s);
     if (s === '') return '';
-    if (/e/i.test(s) || Math.abs(parseFloat(s)) >= 1e15) return parseFloat(s).toExponential(8).replace(/\.?0+e/, 'e').replace('e+', 'e').replace('.', ',');
+    if (/e/i.test(s) || Math.abs(parseFloat(s)) >= 1e15) return parseFloat(s).toExponential(8).replace(/\.?0+e/, 'e').replace('e+', 'e').replace('.', NUM.d);
     let sign = '';
     if (s[0] === '-'){ sign = '−'; s = s.slice(1); }
     const [i, d] = s.split('.');
-    return sign + (i || '0').replace(/\B(?=(\d{3})+(?!\d))/g, NNBSP) + (d !== undefined ? ',' + d : '');
+    return sign + (i || '0').replace(/\B(?=(\d{3})+(?!\d))/g, NUM.g) + (d !== undefined ? NUM.d + d : '');
   }
   const exprPretty = s => String(s).split(' ').map(p => p in PREC ? ' ' + p + ' ' : fmt(p)).join('').trim();
   const parseExpr = s => String(s).split(' ').map(p => p in PREC ? p : parseFloat(p));
@@ -441,7 +494,7 @@ button{font-family:inherit}
     const v2 = readJSON('calc-historiques-v2');
     if (v2 && Array.isArray(v2.histories)){
       const sheets = v2.histories.filter(h => Array.isArray(h.entries) && h.entries.some(e => !e.example)).map(h => ({
-        id:newId(), name:h.name || 'Feuille', t:h.entries[0].t || Date.now(),
+        id:newId(), name:h.name || tr('Feuille'), t:h.entries[0].t || Date.now(),
         entries:h.entries.filter(e => !e.example).slice().reverse().map(e => ({id:newId(), type:'calc', expr:String(e.expr), value:e.value, label:e.note || ''}))
       }));
       if (sheets.length) return {sheets, activeId:sheets[0].id};
@@ -451,14 +504,14 @@ button{font-family:inherit}
   function sample(){
     const now = Date.now();
     return {activeId:'ex1', sheets:[
-      {id:'ex1', example:true, name:'Travaux cuisine', t:now, entries:[
-        {id:'e1', type:'calc', expr:'3.2 × 2.5 × 24.9', value:199.2, label:'Peinture mur du fond'},
-        {id:'e2', type:'calc', expr:'12 × 18.5', value:222, label:'Carrelage'},
-        {id:'e3', type:'calc', expr:'6 × 4.5', value:27, label:'Plinthes'},
-        {id:'e4', type:'text', text:'Demander un devis pour la pose.'}]},
-      {id:'ex2', example:true, name:'Restaurant', t:now - 86400000, entries:[
-        {id:'e5', type:'calc', expr:'148.6 ÷ 4', value:37.15, label:'Part de chacun'},
-        {id:'e6', type:'calc', expr:'37.15 + 3.7', value:40.85, label:'Avec pourboire'}]}
+      {id:'ex1', example:true, name:tr('Travaux cuisine'), t:now, entries:[
+        {id:'e1', type:'calc', expr:'3.2 × 2.5 × 24.9', value:199.2, label:tr('Peinture mur du fond')},
+        {id:'e2', type:'calc', expr:'12 × 18.5', value:222, label:tr('Carrelage')},
+        {id:'e3', type:'calc', expr:'6 × 4.5', value:27, label:tr('Plinthes')},
+        {id:'e4', type:'text', text:tr('Demander un devis pour la pose.')}]},
+      {id:'ex2', example:true, name:tr('Restaurant'), t:now - 86400000, entries:[
+        {id:'e5', type:'calc', expr:'148.6 ÷ 4', value:37.15, label:tr('Part de chacun')},
+        {id:'e6', type:'calc', expr:'37.15 + 3.7', value:40.85, label:tr('Avec pourboire')}]}
     ]};
   }
   let store = readJSON(KEY);
@@ -499,13 +552,13 @@ button{font-family:inherit}
   function renderTabs(){
     elTabs.textContent = '';
     store.sheets.forEach(s => {
-      const b = el('button', 'tab' + (s.id === store.activeId ? ' on' : ''), s.name || 'Sans nom');
+      const b = el('button', 'tab' + (s.id === store.activeId ? ' on' : ''), s.name || tr('Sans nom'));
       b.setAttribute('aria-current', s.id === store.activeId ? 'page' : 'false');
       b.addEventListener('click', () => { if (s.id === store.activeId) openRename(); else switchTo(s.id); });
       elTabs.append(b);
     });
-    const add = el('button', 'tab add', '+ Feuille');
-    add.setAttribute('aria-label', 'Nouvelle feuille');
+    const add = el('button', 'tab add', tr('+ Feuille'));
+    add.setAttribute('aria-label', tr('Nouvelle feuille'));
     add.addEventListener('click', newSheet);
     elTabs.append(add);
   }
@@ -520,9 +573,9 @@ button{font-family:inherit}
     if (on) elTabs.scrollLeft = on.offsetLeft - elTabs.clientWidth / 2 + on.offsetWidth / 2;
   }
   function newSheet(){
-    const s = {id:newId(), name:'Feuille ' + (store.sheets.length + 1), entries:[], t:Date.now()};
+    const s = {id:newId(), name:tr('Feuille {0}', store.sheets.length + 1), entries:[], t:Date.now()};
     store.sheets.push(s); save(); switchTo(s.id);
-    toast('Feuille créée. Touchez son onglet pour la renommer.');
+    toast(tr('Feuille créée. Touchez son onglet pour la renommer.'));
   }
 
   /* ---------- Ruban ---------- */
@@ -533,12 +586,12 @@ button{font-family:inherit}
     const n = el('span', 'n w', text); // « w » : nombre écrit, décalé un peu à gauche des résultats
     if (opts && opts.id){
       n.classList.add('tap'); n.dataset.id = opts.id; n.dataset.k = kind; n.dataset.i = idx;
-      n.setAttribute('role', 'button'); n.tabIndex = 0; n.setAttribute('aria-label', 'Modifier le nombre ' + text);
+      n.setAttribute('role', 'button'); n.tabIndex = 0; n.setAttribute('aria-label', tr('Modifier le nombre {0}', text));
       if (opts.sel && opts.sel.kind === kind && opts.sel.idx === idx){
         n.classList.add('sel'); n.textContent = '';
         n.append(el('span', 'v', opts.selText));
         if (opts.canRemove){
-          const x = el('button', 'deln', '×'); x.setAttribute('aria-label', 'Supprimer ce nombre');
+          const x = el('button', 'deln', '×'); x.setAttribute('aria-label', tr('Supprimer ce nombre'));
           n.append(x);
         }
       }
@@ -549,7 +602,7 @@ button{font-family:inherit}
     const res = el('span', final ? 'n res' : 'n sub', text);
     if (final && opts && opts.id){
       res.classList.add('tapres'); res.dataset.res = opts.id;
-      res.setAttribute('role', 'button'); res.tabIndex = 0; res.setAttribute('aria-label', 'Continuer à partir du résultat ' + text);
+      res.setAttribute('role', 'button'); res.tabIndex = 0; res.setAttribute('aria-label', tr('Continuer à partir du résultat {0}', text));
       if (opts.active) res.classList.add('active');
     }
     return res;
@@ -561,10 +614,10 @@ button{font-family:inherit}
     const c = el('span', 'nl', txt);
     c.title = txt;
     if (opts && opts.id){
-      if (!txt && (selected || opts.focus)){ c.textContent = '+ texte'; c.classList.add('ph'); }
+      if (!txt && (selected || opts.focus)){ c.textContent = tr('+ texte'); c.classList.add('ph'); }
       // toutes les lignes d'un calcul enregistré se touchent et ont leurs « … », même sans texte
       c.classList.add('tapl'); c.dataset.lab = opts.id; c.dataset.k = kind; c.dataset.i = idx;
-      c.setAttribute('role', 'button'); c.tabIndex = 0; c.setAttribute('aria-label', txt ? 'Modifier le texte : ' + txt : 'Ajouter un texte à ce nombre');
+      c.setAttribute('role', 'button'); c.tabIndex = 0; c.setAttribute('aria-label', txt ? tr('Modifier le texte : {0}', txt) : tr('Ajouter un texte à ce nombre'));
       addMore(c, c.textContent);
     }
     return c;
@@ -572,7 +625,7 @@ button{font-family:inherit}
   // « … » toujours affiché après un texte : il ouvre le texte en entier sur sa page
   function addMore(c, txt){
     c.textContent = ''; c.classList.add('hasmore');
-    const m = el('span', 'more', '…'); m.setAttribute('aria-label', 'Voir le texte en entier');
+    const m = el('span', 'more', '…'); m.setAttribute('aria-label', tr('Voir le texte en entier'));
     if (txt) c.append(el('span', 'tx', txt));
     c.append(m);
   }
@@ -597,7 +650,7 @@ button{font-family:inherit}
       const txt = (opts && opts.resLabel) || '';
       const c = el('span', 'lab', txt); c.title = txt;
       if (opts && opts.id){
-        if (!txt && opts.focus){ c.textContent = '+ note'; c.classList.add('ph'); }
+        if (!txt && opts.focus){ c.textContent = tr('+ note'); c.classList.add('ph'); }
         c.classList.add('tapl'); c.dataset.lab = opts.id; c.dataset.k = 'L'; c.dataset.i = 0; c.setAttribute('role', 'button'); c.tabIndex = 0;
         addMore(c, c.textContent);
       }
@@ -608,7 +661,7 @@ button{font-family:inherit}
       // petit bouton « 📷 2 🎬 1 🎤 1 » : ouvre la page du texte en entier, où sont photos, vidéos et sons
       const w = el('span', 'labwrap'); w.append(c);
       const b = el('button', 'phchip', [np && '📷 ' + np, nv && '🎬 ' + nv, na && '🎤 ' + na].filter(Boolean).join('  '));
-      b.setAttribute('aria-label', 'Voir les photos, vidéos et sons de ce calcul');
+      b.setAttribute('aria-label', tr('Voir les photos, vidéos et sons de ce calcul'));
       b.addEventListener('click', ev => { ev.stopPropagation(); openViewer(opts.id, 'L', 0); });
       w.append(b);
       return w;
@@ -631,7 +684,7 @@ button{font-family:inherit}
       }
     });
     if (opts && opts.add){
-      const b = el('button', 'addn', '+ Ajouter après le résultat'); b.dataset.add = opts.id;
+      const b = el('button', 'addn', tr('+ Ajouter après le résultat')); b.dataset.add = opts.id;
       g.append(b);
     }
     return g;
@@ -690,29 +743,29 @@ button{font-family:inherit}
   // « aujourd'hui à 14:32 », « hier à 9:05 », « le 3 déc. à 18:10 » (année ajoutée si autre année)
   function whenText(t){
     const d = new Date(t), now = new Date();
-    const hm = d.toLocaleTimeString('fr-FR', {hour:'2-digit', minute:'2-digit'});
+    const hm = d.toLocaleTimeString(locale(), {hour:'2-digit', minute:'2-digit'});
     const day = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
     const diff = Math.round((day(now) - day(d)) / 86400000);
-    if (diff === 0) return 'aujourd’hui à ' + hm;
-    if (diff === 1) return 'hier à ' + hm;
+    if (diff === 0) return tr('aujourd’hui à {0}', hm);
+    if (diff === 1) return tr('hier à {0}', hm);
     const opts = {day:'numeric', month:'short'};
     if (d.getFullYear() !== now.getFullYear()) opts.year = 'numeric';
-    return 'le ' + d.toLocaleDateString('fr-FR', opts) + ' à ' + hm;
+    return tr('le {0} à {1}', d.toLocaleDateString(locale(), opts), hm);
   }
   // Ligne de date d'une note ; pour une note écrite avant le suivi des dates, on le dit au lieu de ne rien afficher
   function noteDateText(e, key, txt){
     if (!txt || !String(txt).trim()) return '';
     const w = (e.nt || {})[key];
-    if (w) return 'Note créée ' + whenText(w);
-    if (e.t) return 'Calcul créé ' + whenText(e.t) + ' (date de la note inconnue)';
-    return 'Date inconnue : note écrite avant la mise à jour';
+    if (w) return tr('Note créée {0}', whenText(w));
+    if (e.t) return tr('Calcul créé {0} (date de la note inconnue)', whenText(e.t));
+    return tr('Date inconnue : note écrite avant la mise à jour');
   }
   function entryEl(e, idx){
     const s = sheet();
     const wrap = el('div', 'entry'); wrap.dataset.id = e.id;
     if (e.type === 'text'){
-      const ta = el('textarea', 'txt'); ta.rows = 1; ta.value = e.text; ta.id = 'txt-' + e.id; ta.placeholder = 'Texte…';
-      ta.setAttribute('aria-label', 'Ligne de texte');
+      const ta = el('textarea', 'txt'); ta.rows = 1; ta.value = e.text; ta.id = 'txt-' + e.id; ta.placeholder = tr('Texte…');
+      ta.setAttribute('aria-label', tr('Ligne de texte'));
       ta.addEventListener('input', () => { e.text = ta.value; fit(ta); touch(); });
       ta.addEventListener('blur', () => { if (!e.text.trim()){ s.entries = s.entries.filter(x => x !== e); save(); renderRoll(); } });
       wrap.append(ta);
@@ -720,7 +773,7 @@ button{font-family:inherit}
     }
     const row = el('div', 'erow');
     const side = el('div', 'side');
-    const pen = el('button', 'pen'); pen.innerHTML = pencil; pen.setAttribute('aria-label', 'Modifier ce calcul ou sa note');
+    const pen = el('button', 'pen'); pen.innerHTML = pencil; pen.setAttribute('aria-label', tr('Modifier ce calcul ou sa note'));
     pen.addEventListener('click', () => { openEditId = openEditId === e.id ? null : e.id; renderRoll(); if (openEditId){ const f = $('label-' + e.id); if (f) f.focus(); } });
     side.append(pen);
     const sel = numEdit && numEdit.id === e.id ? {kind:numEdit.kind, idx:numEdit.idx} : null;
@@ -740,35 +793,35 @@ button{font-family:inherit}
     if (openEditId === e.id){
       const ed = el('div', 'edit');
       const inp = el('input', 'field'); inp.id = 'label-' + e.id; inp.type = 'text'; inp.value = e.label || '';
-      inp.placeholder = 'Note de ce calcul'; inp.setAttribute('aria-label', 'Note de ce calcul'); inp.autocomplete = 'off';
+      inp.placeholder = tr('Note de ce calcul'); inp.setAttribute('aria-label', tr('Note de ce calcul')); inp.autocomplete = 'off';
       inp.addEventListener('input', () => { e.label = inp.value; stampNote(e, 'L', inp.value); (lab.querySelector('.tx') || lab).textContent = inp.value; touch(); });
-      const confirmLabel = () => { openEditId = null; renderRoll(); toast('Note enregistrée'); };
+      const confirmLabel = () => { openEditId = null; renderRoll(); toast(tr('Note enregistrée')); };
       inp.addEventListener('keydown', ev => { if (ev.key === 'Enter'){ ev.preventDefault(); confirmLabel(); } });
-      const ok = el('button', 'btn primary', 'Valider');
+      const ok = el('button', 'btn primary', tr('Valider'));
       ok.addEventListener('click', confirmLabel);
       const lrow = el('div', 'lrow'); lrow.append(inp, ok);
-      const reuse = el('button', 'btn', 'Reprendre le résultat');
+      const reuse = el('button', 'btn', tr('Reprendre le résultat'));
       reuse.addEventListener('click', () => { tokens = []; cur = String(e.value); done = false; err = false; openEditId = null; renderAll(); });
-      const del = el('button', 'btn danger', 'Supprimer');
+      const del = el('button', 'btn danger', tr('Supprimer'));
       del.addEventListener('click', () => {
         const i = s.entries.indexOf(e); s.entries.splice(i, 1); openEditId = null; touch(); renderRoll();
-        toast('Calcul supprimé', () => { s.entries.splice(Math.min(i, s.entries.length), 0, e); save(); renderRoll(); });
+        toast(tr('Calcul supprimé'), () => { s.entries.splice(Math.min(i, s.entries.length), 0, e); save(); renderRoll(); });
       });
-      const addB = el('button', 'btn', 'Ajouter après le résultat');
+      const addB = el('button', 'btn', tr('Ajouter après le résultat'));
       addB.addEventListener('click', () => addNum(e.id));
-      const photoB = el('button', 'btn', 'Prendre une photo');
+      const photoB = el('button', 'btn', tr('Prendre une photo'));
       photoB.addEventListener('click', () => { photoFor = e.id; photoInput.value = ''; photoInput.click(); });
-      const capB = el('button', 'btn', 'Capture d’écran');
+      const capB = el('button', 'btn', tr('Capture d’écran'));
       capB.addEventListener('click', () => openCapture(e.id));
-      const vPick = el('button', 'btn', 'Mettre une vidéo');
+      const vPick = el('button', 'btn', tr('Mettre une vidéo'));
       vPick.addEventListener('click', () => pickVideo(e.id, false));
-      const vRec = el('button', 'btn', 'Enregistrement vidéo');
+      const vRec = el('button', 'btn', tr('Enregistrement vidéo'));
       vRec.addEventListener('click', () => pickVideo(e.id, true));
-      const voice = el('button', 'btn', 'Enregistrement vocal');
+      const voice = el('button', 'btn', tr('Enregistrement vocal'));
       voice.addEventListener('click', () => startVoice(e.id));
       // jour où la note a été écrite
       // toujours une ligne de date, même sans note
-      const w = noteDateText(e, 'L', e.label) || (e.t ? 'Calcul créé ' + whenText(e.t) + ' · pas encore de note' : 'Date inconnue : calcul fait avant la mise à jour');
+      const w = noteDateText(e, 'L', e.label) || (e.t ? tr('Calcul créé {0} · pas encore de note', whenText(e.t)) : tr('Date inconnue : calcul fait avant la mise à jour'));
       ed.append(el('div', 'note-date', w));
       ed.append(lrow, addB, photoB, capB, vPick, vRec, voice, reuse, del);
       wrap.append(ed);
@@ -779,7 +832,7 @@ button{font-family:inherit}
   function renderRoll(toBottom){
     const s = sheet();
     roll.textContent = '';
-    if (s.example){ const p = el('p', 'empty'); p.append(el('span', 'tag-ex', 'Exemple'), document.createTextNode(' Feuille de démonstration, modifiable ou supprimable.')); roll.append(p); }
+    if (s.example){ const p = el('p', 'empty'); p.append(el('span', 'tag-ex', tr('Exemple')), document.createTextNode(' ' + tr('Feuille de démonstration, modifiable ou supprimable.'))); roll.append(p); }
     s.entries.forEach((e, i) => roll.append(entryEl(e, i)));
     // calcul en cours, affiché en grisé au bas du ruban
     const typing = !done && (tokens.length || cur !== '');
@@ -791,18 +844,18 @@ button{font-family:inherit}
       const wrap = el('div', 'entry pending');
       const row = el('div', 'erow');
       const side = el('div', 'side');
-      side.append(draftLabel ? el('span', 'lab', draftLabel) : el('span', 'tag', editingId ? 'Modification' : 'En cours'));
+      side.append(draftLabel ? el('span', 'lab', draftLabel) : el('span', 'tag', editingId ? tr('Modification') : tr('En cours')));
       row.append(tapeEl(list, '', {resLabel: draftLabel, hideE: 0}), side);
       wrap.append(row); roll.append(wrap);
     }
     const n = calcsOf(s).length;
     if (n >= 2){
       const t = el('div', 'total');
-      t.append(el('span', 'l', 'Total des ' + n + ' calculs'), el('span', 'v', fmt(String(totalOf(s)))));
+      t.append(el('span', 'l', tr('Total des {0} calculs', n)), el('span', 'v', fmt(String(totalOf(s)))));
       roll.append(t);
     }
     if (!s.entries.length && !typing){
-      roll.append(el('p', 'empty', 'Feuille vide. Tapez un calcul sur le pavé puis =. Le bouton « Note » ajoute un libellé à côté du résultat. Ensuite, touchez un nombre du calcul pour le changer.'));
+      roll.append(el('p', 'empty', tr('Feuille vide. Tapez un calcul sur le pavé puis =. Le bouton « Note » ajoute un libellé à côté du résultat. Ensuite, touchez un nombre du calcul pour le changer.')));
     }
     requestAnimationFrame(() => {
       roll.querySelectorAll('.txt').forEach(fit);
@@ -814,30 +867,30 @@ button{font-family:inherit}
   const elPv = $('pv'), elBig = $('big'), elClear = $('k-clear'), noteBtn = $('note-btn');
   function renderDisplay(){
     let big;
-    if (err) big = 'Erreur';
+    if (err) big = tr('Erreur');
     else if (cur !== '') big = fmt(cur);
     else if (tokens.length){ const last = [...tokens].reverse().find(t => !isOp(t)); big = fmt(String(last ?? 0)); }
     else big = '0';
     elBig.textContent = big; elBig.classList.toggle('err', err);
     let pv = '';
-    if (done && !err && cur !== '') pv = 'Résultat';
+    if (done && !err && cur !== '') pv = tr('Résultat');
     elPv.textContent = pv;
     elClear.textContent = (!done && cur !== '') ? 'C' : 'AC';
     const lastTok = tokens[tokens.length-1];
     document.querySelectorAll('.k.op').forEach(b => b.classList.toggle('on', !done && cur === '' && b.dataset.op === lastTok));
     const ctx = noteCtx(), txt = ctx.get();
-    noteBtn.textContent = txt ? txt : (numEdit ? '+ Texte' : 'Note');
+    noteBtn.textContent = txt ? txt : (numEdit ? tr('+ Texte') : tr('Note'));
     noteBtn.classList.toggle('set', !!txt);
-    noteBtn.setAttribute('aria-label', (txt ? 'Modifier : ' + txt : ctx.ph));
+    noteBtn.setAttribute('aria-label', (txt ? tr('Modifier : {0}', txt) : ctx.ph));
     $('editing').hidden = !editingId && !numEdit;
     if (numEdit){
-      elBig.textContent = numEdit.err ? 'Division par zéro' : fmt(numEdit.buf);
+      elBig.textContent = numEdit.err ? tr('Division par zéro') : fmt(numEdit.buf);
       elBig.classList.toggle('err', numEdit.err);
-      elPv.textContent = 'Nouveau nombre';
+      elPv.textContent = tr('Nouveau nombre');
       elClear.textContent = 'C';
       document.querySelectorAll('.k.op').forEach(b => b.classList.remove('on'));
-      $('editing-msg').textContent = numEdit.added && numEdit.fresh ? 'Tapez le nombre à ajouter (+ − × ÷ pour l’opération), puis =' : 'Tapez pour compléter le nombre (⌫ pour effacer), = pour valider, × rouge pour le supprimer';
-    } else $('editing-msg').textContent = "Modification d'un calcul : appuyez sur = pour remplacer";
+      $('editing-msg').textContent = numEdit.added && numEdit.fresh ? tr('Tapez le nombre à ajouter (+ − × ÷ pour l’opération), puis =') : tr('Tapez pour compléter le nombre (⌫ pour effacer), = pour valider, × rouge pour le supprimer');
+    } else $('editing-msg').textContent = tr("Modification d'un calcul : appuyez sur = pour remplacer");
     const ent = numEdit ? entryById(numEdit.id) : null;
     $('remove-num').hidden = !(ent && (numEdit.kind === 's' || parseExpr(ent.expr).length > 1));
   }
@@ -854,7 +907,7 @@ button{font-family:inherit}
       const e = entryById(noteKey.id), key = noteKey.key;
       if (e) return {get:() => (e.nl && e.nl[key]) || '', set:v => { e.nl = e.nl || {}; if (v) e.nl[key] = v; else delete e.nl[key]; stampNote(e, key, v); touch(); },
           date:() => noteDateText(e, key, (e.nl || {})[key]),
-        ph:'Texte pour ce résultat (ex. Sous-total)', saved:'Texte du résultat enregistré'};
+        ph:tr('Texte pour ce résultat (ex. Sous-total)'), saved:tr('Texte du résultat enregistré')};
     }
     if (numEdit){
       const e = entryById(numEdit.id);
@@ -862,12 +915,12 @@ button{font-family:inherit}
         const key = numEdit.kind + numEdit.idx;
         return {get:() => (e.nl && e.nl[key]) || '', set:v => { e.nl = e.nl || {}; if (v) e.nl[key] = v; else delete e.nl[key]; stampNote(e, key, v); touch(); },
           date:() => noteDateText(e, key, (e.nl || {})[key]),
-          ph:'Texte pour ce nombre (ex. Largeur)', saved:'Texte du nombre enregistré'};
+          ph:tr('Texte pour ce nombre (ex. Largeur)'), saved:tr('Texte du nombre enregistré')};
       }
     }
     const t = noteTarget();
-    if (t) return {get:() => t.label || '', set:v => { t.label = v; stampNote(t, 'L', v); touch(); }, date:() => noteDateText(t, 'L', t.label), ph:'Note du calcul qui vient d’être fait', saved:'Note enregistrée'};
-    return {get:() => draftLabel, set:v => { draftLabel = v; }, ph:'Note du prochain calcul (ex. Carrelage)', saved:'Note prête pour le prochain calcul'};
+    if (t) return {get:() => t.label || '', set:v => { t.label = v; stampNote(t, 'L', v); touch(); }, date:() => noteDateText(t, 'L', t.label), ph:tr('Note du calcul qui vient d’être fait'), saved:tr('Note enregistrée')};
+    return {get:() => draftLabel, set:v => { draftLabel = v; }, ph:tr('Note du prochain calcul (ex. Carrelage)'), saved:tr('Note prête pour le prochain calcul')};
   }
   let noteSaved = '';
   function openNote(){
@@ -924,14 +977,14 @@ button{font-family:inherit}
     if (list.length < 3) return;
     let r;
     try { r = compute(list); }
-    catch(x){ err = true; done = true; tokens = []; cur = ''; toast('Division par zéro impossible'); return; }
+    catch(x){ err = true; done = true; tokens = []; cur = ''; toast(tr('Division par zéro impossible')); return; }
     const s = sheet(), expr = list.map(String).join(' ');
     if (editingId){
       const e = s.entries.find(x => x.id === editingId);
       if (e){
         const before = snap(e);
         e.expr = expr; if (draftLabel.trim()){ e.label = draftLabel.trim(); stampNote(e, 'L', e.label); }
-        try { recalc(e); r = e.value; } catch(x){ restore(e, before); r = e.value; toast('Division par zéro impossible'); }
+        try { recalc(e); r = e.value; } catch(x){ restore(e, before); r = e.value; toast(tr('Division par zéro impossible')); }
       }
       lastId = editingId; editingId = null;
     } else {
@@ -942,7 +995,7 @@ button{font-family:inherit}
     draftLabel = ''; tokens = []; cur = String(r); done = true; err = false; touch();
     let seen = false;
     try { seen = localStorage.getItem('calc-astuce-nombre') === '1'; localStorage.setItem('calc-astuce-nombre', '1'); } catch(x){}
-    if (!seen) toast('Astuce : appuyez sur + − × ÷ pour continuer ce calcul, ou touchez un nombre pour le modifier.');
+    if (!seen) toast(tr('Astuce : appuyez sur + − × ÷ pour continuer ce calcul, ou touchez un nombre pour le modifier.'));
   }
   function clear(){
     if (!done && cur !== ''){ cur = ''; return; }
@@ -1039,9 +1092,9 @@ button{font-family:inherit}
     // la dernière ligne ajoutée est supprimée : l'ancien total redevient le total et reprend son texte
     if (wasLast){ const k = 'r' + ne.idx; e.label = (e.nl || {})[k] || ''; if (e.nl) delete e.nl[k]; }
     numEdit = null; if (noteMode) closeNote();
-    try { recalc(e); } catch(x){ restore(e, before); toast('Division par zéro impossible : nombre conservé'); }
+    try { recalc(e); } catch(x){ restore(e, before); toast(tr('Division par zéro impossible : nombre conservé')); }
     syncCur(e); touch(); renderAll();
-    toast('Nombre supprimé, résultat : ' + fmt(String(e.value)), () => { restore(e, ne.orig); syncCur(e); touch(); renderAll(); });
+    toast(tr('Nombre supprimé, résultat : {0}', fmt(String(e.value))), () => { restore(e, ne.orig); syncCur(e); touch(); renderAll(); });
   }
   $('remove-num').addEventListener('click', removeNum);
 
@@ -1062,9 +1115,9 @@ button{font-family:inherit}
     }
     if (ne.err){
       if (e){ restore(e, ne.orig); syncCur(e); save(); }
-      toast('Division par zéro impossible : nombre non modifié');
+      toast(tr('Division par zéro impossible : nombre non modifié'));
     } else if (!silent && e && e.value !== ne.orig.value){
-      toast('Résultat mis à jour : ' + fmt(String(e.value)), () => { restore(e, ne.orig); syncCur(e); touch(); renderAll(); });
+      toast(tr('Résultat mis à jour : {0}', fmt(String(e.value))), () => { restore(e, ne.orig); syncCur(e); touch(); renderAll(); });
     }
     if (!silent) renderAll();
   }
@@ -1102,11 +1155,11 @@ button{font-family:inherit}
     const e = entryById(id); if (!e) return;
     let num = '', what = '', txt = '';
     let subs = []; try { subs = subsOf(e); } catch(x){}
-    if (kind === 'e'){ num = fmt(String(parseExpr(e.expr)[idx])); what = 'Nombre du calcul'; }
-    else if (kind === 's'){ const st = stepsOf(e)[idx] || {}; num = st.op + ' ' + fmt(String(st.n)); what = 'Nombre ajouté après le résultat'; }
-    else if (kind === 'r'){ num = fmt(String(subs[idx])); what = 'Résultat intermédiaire'; }
-    else if (kind === 'p'){ try { num = fmt(String(compute(parseExpr(e.expr).slice(0, idx + 1)))); } catch(x){ num = '—'; } what = 'Résultat intermédiaire'; }
-    else { num = fmt(String(e.value)); what = 'Total du calcul'; }
+    if (kind === 'e'){ num = fmt(String(parseExpr(e.expr)[idx])); what = tr('Nombre du calcul'); }
+    else if (kind === 's'){ const st = stepsOf(e)[idx] || {}; num = st.op + ' ' + fmt(String(st.n)); what = tr('Nombre ajouté après le résultat'); }
+    else if (kind === 'r'){ num = fmt(String(subs[idx])); what = tr('Résultat intermédiaire'); }
+    else if (kind === 'p'){ try { num = fmt(String(compute(parseExpr(e.expr).slice(0, idx + 1)))); } catch(x){ num = '—'; } what = tr('Résultat intermédiaire'); }
+    else { num = fmt(String(e.value)); what = tr('Total du calcul'); }
     txt = kind === 'L' ? (e.label || '') : ((e.nl || {})[kind + idx] || '');
     $('viewer-kind').textContent = what + ' · ' + sheet().name;
     $('viewer-num').textContent = num;
@@ -1127,7 +1180,7 @@ button{font-family:inherit}
     const box = $('viewer-photos'); box.textContent = '';
     const e = viewing && entryById(viewing.id); if (!e) return;
     (e.photos || []).forEach((src, k) => {
-      const b = el('button', 'thumb'); b.setAttribute('aria-label', 'Voir la photo ' + (k + 1));
+      const b = el('button', 'thumb'); b.setAttribute('aria-label', tr('Voir la photo {0}', k + 1));
       const im = el('img'); im.src = src; im.alt = ''; b.append(im);
       b.addEventListener('click', () => openPhoto(e.id, k));
       box.append(b);
@@ -1150,7 +1203,7 @@ button{font-family:inherit}
     touch();
   });
   $('viewer-back').addEventListener('click', closeViewer);
-  $('viewer-edit').addEventListener('click', () => { closeViewer(); toast('Texte enregistré'); });
+  $('viewer-edit').addEventListener('click', () => { closeViewer(); toast(tr('Texte enregistré')); });
 
   function editLabel(id, kind, idx){
     {
@@ -1175,7 +1228,7 @@ button{font-family:inherit}
     const e = entryById(rs.dataset.res); if (!e) return;
     tokens = []; cur = String(e.value); done = true; err = false; lastId = e.id; editingId = null; openEditId = null; closeNote();
     renderAll();
-    toast('Appuyez sur + puis un nombre pour l’ajouter à ce résultat');
+    toast(tr('Appuyez sur + puis un nombre pour l’ajouter à ce résultat'));
   }
   function numTap(n){
     const id = n.dataset.id, kind = n.dataset.k, idx = +n.dataset.i;
@@ -1258,7 +1311,7 @@ button{font-family:inherit}
       if (e.type === 'text'){ if (e.text.trim()) lines.push(e.text.trim(), ''); return; }
       lines.push(...calcTapeLines(e), '');
     });
-    if (calcsOf(s).length >= 2) lines.push('Total : ' + fmt(String(totalOf(s))).replace(/ /g, ' '));
+    if (calcsOf(s).length >= 2) lines.push(tr('Total : {0}', fmt(String(totalOf(s))).replace(/ /g, ' ')));
     return lines.join('\n').trim();
   }
   function copyText(txt, okMsg){
@@ -1269,17 +1322,17 @@ button{font-family:inherit}
       ta.remove();
       if (ok) toast(okMsg);
       else { const p = $('share-text'); if (p && !shareBox.hidden){ const r = document.createRange(); r.selectNodeContents(p); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); }
-        toast('Copie automatique impossible ici : le texte est sélectionné, copiez-le avec votre téléphone'); }
+        toast(tr('Copie automatique impossible ici : le texte est sélectionné, copiez-le avec votre téléphone')); }
     };
     try { navigator.clipboard.writeText(txt).then(() => toast(okMsg), fallback); } catch(x){ fallback(); }
   }
-  $('m-copy').addEventListener('click', () => copyText(sheetText(sheet()), 'Feuille copiée, prête à coller'));
+  $('m-copy').addEventListener('click', () => copyText(sheetText(sheet()), tr('Feuille copiée, prête à coller')));
 
   /* ---------- Partager la feuille ---------- */
   const shareBox = $('share');
   function openShare(){
     const s = sheet(), txt = sheetText(s);
-    $('share-title').textContent = 'Partager « ' + s.name + ' »';
+    $('share-title').textContent = tr('Partager « {0} »', s.name);
     $('share-text').textContent = txt;
     const enc = encodeURIComponent(txt);
     // WhatsApp affiche le texte entre ``` en police à chasse fixe : les colonnes restent alignées
@@ -1292,14 +1345,14 @@ button{font-family:inherit}
   }
   $('m-share').addEventListener('click', openShare);
   $('share-back').addEventListener('click', () => { shareBox.hidden = true; });
-  $('share-copy').addEventListener('click', () => copyText(sheetText(sheet()), 'Feuille copiée : collez-la dans un message'));
+  $('share-copy').addEventListener('click', () => copyText(sheetText(sheet()), tr('Feuille copiée : collez-la dans un message')));
   $('share-native').addEventListener('click', () => {
     const s = sheet();
     try {
       navigator.share({title:s.name, text:sheetText(s)}).catch(err => {
-        if (err && err.name !== 'AbortError') toast('Ce partage ne marche pas ici : utilisez « Copier le texte » ou une des applis');
+        if (err && err.name !== 'AbortError') toast(tr('Ce partage ne marche pas ici : utilisez « Copier le texte » ou une des applis'));
       });
-    } catch(x){ toast('Ce partage ne marche pas ici : utilisez « Copier le texte » ou une des applis'); }
+    } catch(x){ toast(tr('Ce partage ne marche pas ici : utilisez « Copier le texte » ou une des applis')); }
   });
 
   /* ---------- Photos jointes à un calcul ---------- */
@@ -1326,12 +1379,12 @@ button{font-family:inherit}
     shrinkImage(file).then(src => {
       if (!Array.isArray(e.photos)) e.photos = [];
       e.photos.push(src); sheet().t = Date.now();
-      if (!save()){ e.photos.pop(); if (!e.photos.length) delete e.photos; save(); toast('Mémoire pleine : supprimez des photos avant d’en ajouter'); }
-      else { openEditId = null; toast('Photo ajoutée au calcul'); }
+      if (!save()){ e.photos.pop(); if (!e.photos.length) delete e.photos; save(); toast(tr('Mémoire pleine : supprimez des photos avant d’en ajouter')); }
+      else { openEditId = null; toast(tr('Photo ajoutée au calcul')); }
       renderRoll();
       // la photo se range dans la page du texte en entier
       if (viewing && viewing.id === e.id) renderViewerPhotos(); else openViewer(e.id, 'L', 0);
-    }, () => toast('Impossible de lire cette photo'));
+    }, () => toast(tr('Impossible de lire cette photo')));
   });
   function openPhoto(id, k){
     const e = entryById(id); if (!e || !e.photos || !e.photos[k]) return;
@@ -1343,7 +1396,7 @@ button{font-family:inherit}
     const k = photoAt.k, src = e.photos.splice(k, 1)[0];
     if (!e.photos.length) delete e.photos;
     touch(); photoView.hidden = true; photoAt = null; renderRoll(); renderViewerPhotos();
-    toast('Photo supprimée', () => { if (!Array.isArray(e.photos)) e.photos = []; e.photos.splice(k, 0, src); save(); renderRoll(); renderViewerPhotos(); });
+    toast(tr('Photo supprimée'), () => { if (!Array.isArray(e.photos)) e.photos = []; e.photos.splice(k, 0, src); save(); renderRoll(); renderViewerPhotos(); });
   });
 
   /* ---------- Vidéos et enregistrements vocaux ---------- */
@@ -1376,19 +1429,19 @@ button{font-family:inherit}
     mediaPut(mid, blob).then(() => {
       if (!Array.isArray(e.media)) e.media = [];
       e.media.push({id:mid, type, dur:dur || 0}); touch(); openEditId = null; renderRoll();
-      toast(type === 'audio' ? 'Enregistrement vocal ajouté' : 'Vidéo ajoutée au calcul');
+      toast(type === 'audio' ? tr('Enregistrement vocal ajouté') : tr('Vidéo ajoutée au calcul'));
       if (viewing && viewing.id === e.id) renderViewerPhotos(); else openViewer(e.id, 'L', 0);
-    }, () => toast('Plus assez de place sur le téléphone pour garder ce fichier'));
+    }, () => toast(tr('Plus assez de place sur le téléphone pour garder ce fichier')));
   }
   let mediaFor = null;
   const videoPick = $('video-pick'), videoRec = $('video-rec');
   function pickVideo(id, record){
-    if (!window.indexedDB){ toast('Les vidéos ne peuvent pas être gardées ici'); return; }
+    if (!window.indexedDB){ toast(tr('Les vidéos ne peuvent pas être gardées ici')); return; }
     mediaFor = id; const inp = record ? videoRec : videoPick; inp.value = ''; inp.click();
   }
   [videoPick, videoRec].forEach(inp => inp.addEventListener('change', () => {
     const f = inp.files && inp.files[0]; if (!f || !mediaFor) return;
-    if (f.size > 300 * 1024 * 1024){ toast('Vidéo trop longue (300 Mo au plus)'); return; }
+    if (f.size > 300 * 1024 * 1024){ toast(tr('Vidéo trop longue (300 Mo au plus)')); return; }
     addMedia(mediaFor, f, 'video');
   }));
 
@@ -1401,17 +1454,17 @@ button{font-family:inherit}
     list.forEach(m => {
       const n = m.type === 'video' ? ++nv : ++na;
       const it = el('div', 'mitem'), head = el('div', 'mhead');
-      head.append(el('span', null, m.type === 'video' ? '🎬 Vidéo ' + n : '🎤 Enregistrement vocal ' + n + (m.dur ? ' · ' + mmss(m.dur) : '')));
-      const del = el('button', 'btn danger', 'Supprimer');
+      head.append(el('span', null, m.type === 'video' ? tr('🎬 Vidéo {0}', n) : tr('🎤 Enregistrement vocal {0}', n) + (m.dur ? ' · ' + mmss(m.dur) : '')));
+      const del = el('button', 'btn danger', tr('Supprimer'));
       del.addEventListener('click', () => removeMedia(e.id, m.id));
       head.append(del); it.append(head);
       const player = el(m.type === 'video' ? 'video' : 'audio');
       player.controls = true; player.preload = 'metadata'; player.setAttribute('playsinline', '');
       it.append(player); box.append(it);
       mediaGet(m.id).then(b => {
-        if (!b){ it.append(el('p', 'page-hint', 'Fichier introuvable.')); return; }
+        if (!b){ it.append(el('p', 'page-hint', tr('Fichier introuvable.'))); return; }
         const u = URL.createObjectURL(b); mediaUrls.push(u); player.src = u;
-      }, () => it.append(el('p', 'page-hint', 'Lecture impossible.')));
+      }, () => it.append(el('p', 'page-hint', tr('Lecture impossible.'))));
     });
   }
   function removeMedia(id, mid){
@@ -1419,7 +1472,7 @@ button{font-family:inherit}
     const k = e.media.findIndex(m => m.id === mid); if (k < 0) return;
     const m = e.media.splice(k, 1)[0]; if (!e.media.length) delete e.media;
     touch(); renderRoll(); renderViewerPhotos();
-    toast(m.type === 'video' ? 'Vidéo supprimée' : 'Enregistrement supprimé', () => {
+    toast(m.type === 'video' ? tr('Vidéo supprimée') : tr('Enregistrement supprimé'), () => {
       if (!Array.isArray(e.media)) e.media = []; e.media.splice(k, 0, m); save(); renderRoll(); renderViewerPhotos();
     });
     // le fichier n'est effacé qu'après le délai pour « Annuler »
@@ -1431,15 +1484,15 @@ button{font-family:inherit}
   async function startVoice(id){
     if (rec) return;
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder || !window.indexedDB){
-      toast('L’enregistrement vocal ne marche pas ici'); return;
+      toast(tr('L’enregistrement vocal ne marche pas ici')); return;
     }
     let stream;
     try { stream = await navigator.mediaDevices.getUserMedia({audio:true}); }
-    catch(x){ toast('Micro refusé : autorisez-le dans les réglages du téléphone'); return; }
+    catch(x){ toast(tr('Micro refusé : autorisez-le dans les réglages du téléphone')); return; }
     const type = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm'].find(t => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || '';
     let mr;
     try { mr = new MediaRecorder(stream, type ? {mimeType:type} : undefined); }
-    catch(x){ stream.getTracks().forEach(t => t.stop()); toast('L’enregistrement vocal ne marche pas ici'); return; }
+    catch(x){ stream.getTracks().forEach(t => t.stop()); toast(tr('L’enregistrement vocal ne marche pas ici')); return; }
     const r = rec = {mr, stream, chunks:[], start:Date.now(), id, keep:false};
     mr.ondataavailable = ev => { if (ev.data && ev.data.size) r.chunks.push(ev.data); };
     mr.onstop = () => {
@@ -1468,7 +1521,7 @@ button{font-family:inherit}
       else blocks.push({rows:calcRows(e)});
     });
     if (calcsOf(s).length >= 2) blocks.push({total:fmt(String(totalOf(s))).replace(/ /g, ' '), n:calcsOf(s).length});
-    if (!blocks.length) blocks.push({text:'Feuille vide'});
+    if (!blocks.length) blocks.push({text:tr('Feuille vide')});
     return drawBlocks(blocks);
   }
   // coupe un texte en lignes qui tiennent dans « max » pixels
@@ -1509,7 +1562,7 @@ button{font-family:inherit}
     x.fillStyle = C.bg; x.fillRect(0, 0, W, H);
     x.textBaseline = 'middle';
     x.font = fH; x.fillStyle = C.muted; x.textAlign = 'left';
-    x.fillText(clipText(x, sheet().name || 'Feuille', W - 2 * P), P, P + 20);
+    x.fillText(clipText(x, sheet().name || tr('Feuille'), W - 2 * P), P, P + 20);
     let y = P + 70;
     const numRight = P + OPW + numW, textX = numRight + 40, textMax = W - P - textX;
     blocks.forEach((b, i) => {
@@ -1522,7 +1575,7 @@ button{font-family:inherit}
       if (b.total){
         const mid = y + LH / 2;
         x.textAlign = 'left'; x.font = '600 28px ' + sys; x.fillStyle = C.muted;
-        x.fillText(('Total des ' + b.n + ' calculs').toUpperCase(), P, mid);
+        x.fillText(tr('Total des {0} calculs', b.n).toUpperCase(), P, mid);
         x.textAlign = 'right'; x.font = fR; x.fillStyle = C.fg;
         x.fillText(b.total, W - P, mid);
         y += LH; return;
@@ -1548,7 +1601,7 @@ button{font-family:inherit}
       y += LH;
     }); }
     x.font = '500 24px ' + sys; x.fillStyle = C.muted; x.textAlign = 'right';
-    x.fillText('Carnet de calculs', W - P, H - P / 2 - 10);
+    x.fillText(tr('Carnet de calculs'), W - P, H - P / 2 - 10);
     return c;
   }
   function clipText(x, s, max){
@@ -1559,7 +1612,7 @@ button{font-family:inherit}
   function openCapture(id){
     const e = id ? entryById(id) : null; if (id && !e) return;
     const c = e ? drawCalc(e) : drawSheet(sheet());
-    $('capture-title').textContent = e ? 'Image du calcul' : 'Image de la feuille';
+    $('capture-title').textContent = e ? tr('Image du calcul') : tr('Image de la feuille');
     $('capture-img').src = c.toDataURL('image/png');
     captureName = (((e && e.label) || sheet().name || 'calcul').replace(/[^\p{L}\p{N} _-]+/gu, '').trim() || 'calcul') + '.png';
     captureBlob = null; c.toBlob(b => { captureBlob = b; }, 'image/png');
@@ -1569,30 +1622,30 @@ button{font-family:inherit}
   $('capture-back').addEventListener('click', () => { captureBox.hidden = true; });
   $('m-capture').addEventListener('click', () => openCapture(null));
   $('capture-share').addEventListener('click', () => {
-    if (!captureBlob){ toast('Image en préparation, réessayez'); return; }
+    if (!captureBlob){ toast(tr('Image en préparation, réessayez')); return; }
     const file = new File([captureBlob], captureName, {type:'image/png'});
     if (navigator.canShare && navigator.canShare({files:[file]})){
       navigator.share({files:[file], title:captureName}).catch(err => {
-        if (err && err.name !== 'AbortError') toast('Restez appuyé sur l’image pour l’enregistrer');
+        if (err && err.name !== 'AbortError') toast(tr('Restez appuyé sur l’image pour l’enregistrer'));
       });
       return;
     }
     // ordinateur : téléchargement de l'image
     const a = document.createElement('a'); a.href = URL.createObjectURL(captureBlob); a.download = captureName;
     document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-    toast('Image enregistrée');
+    toast(tr('Image enregistrée'));
   });
 
   $('m-clear').addEventListener('click', () => {
     const s = sheet(), old = s.entries; s.entries = []; touch(); lastId = null; renderAll();
-    toast('Feuille vidée', () => { s.entries = old; save(); renderAll(true); });
+    toast(tr('Feuille vidée'), () => { s.entries = old; save(); renderAll(true); });
   });
   $('m-delete').addEventListener('click', () => {
     const s = sheet(), i = store.sheets.indexOf(s);
     store.sheets.splice(i, 1);
-    if (!store.sheets.length) store.sheets.push({id:newId(), name:'Feuille 1', entries:[], t:Date.now()});
+    if (!store.sheets.length) store.sheets.push({id:newId(), name:tr('Feuille {0}', 1), entries:[], t:Date.now()});
     save(); switchTo(store.sheets[Math.max(0, i - 1)].id);
-    toast('« ' + s.name + ' » supprimée', () => { store.sheets.splice(Math.min(i, store.sheets.length), 0, s); save(); switchTo(s.id); });
+    toast(tr('« {0} » supprimée', s.name), () => { store.sheets.splice(Math.min(i, store.sheets.length), 0, s); save(); switchTo(s.id); });
   });
 
   /* ---------- Renommer ---------- */
@@ -1600,16 +1653,15 @@ button{font-family:inherit}
   function openRename(){ renameInput.value = sheet().name; renameBox.hidden = false; renameInput.focus(); renameInput.select(); }
   $('rename-form').addEventListener('submit', e => {
     e.preventDefault();
-    sheet().name = renameInput.value.trim() || 'Sans nom'; save(); renameBox.hidden = true; renderTabs(); renderDrawer();
+    sheet().name = renameInput.value.trim() || tr('Sans nom'); save(); renameBox.hidden = true; renderTabs(); renderDrawer();
   });
   $('rename-cancel').addEventListener('click', () => { renameBox.hidden = true; });
   renameBox.addEventListener('click', e => { if (e.target === renameBox) renameBox.hidden = true; });
 
   /* ---------- Tiroir : toutes les feuilles ---------- */
   const drawer = $('drawer'), elSheets = $('sheets'), elSearch = $('search');
-  const dayFmt = new Intl.DateTimeFormat('fr-FR', {day:'numeric', month:'short'});
-  const timeFmt = new Intl.DateTimeFormat('fr-FR', {hour:'2-digit', minute:'2-digit'});
-  const when = t => new Date(t).toDateString() === new Date().toDateString() ? timeFmt.format(t) : dayFmt.format(t);
+  const when = t => new Date(t).toDateString() === new Date().toDateString()
+    ? new Date(t).toLocaleTimeString(locale(), {hour:'2-digit', minute:'2-digit'}) : new Date(t).toLocaleDateString(locale(), {day:'numeric', month:'short'});
   function renderDrawer(){
     const q = elSearch.value.trim().toLowerCase();
     const hay = s => (s.name + ' ' + s.entries.map(e => e.type === 'text' ? e.text : e.label + ' ' + e.value + ' ' + fmt(String(e.value))).join(' ')).toLowerCase();
@@ -1619,23 +1671,48 @@ button{font-family:inherit}
       const li = el('li');
       const b = el('button', 'si' + (s.id === store.activeId ? ' on' : ''));
       const left = el('span');
-      left.append(el('span', 'nm', s.name || 'Sans nom'));
+      left.append(el('span', 'nm', s.name || tr('Sans nom')));
       const mt = el('span', 'mt');
       const n = calcsOf(s).length;
-      mt.append(el('span', null, when(s.t) + ' · ' + n + (n > 1 ? ' calculs' : ' calcul')));
-      if (s.example) mt.append(el('span', 'tag-ex', 'Exemple'));
+      mt.append(el('span', null, when(s.t) + ' · ' + tr(n > 1 ? '{0} calculs' : '{0} calcul', n)));
+      if (s.example) mt.append(el('span', 'tag-ex', tr('Exemple')));
       left.append(mt);
       b.append(left);
       if (n) b.append(el('span', 'tt', fmt(String(totalOf(s)))));
       b.addEventListener('click', () => { drawer.hidden = true; switchTo(s.id); });
       li.append(b); elSheets.append(li);
     });
-    if (!list.length){ const li = el('li'); li.append(el('p', 'empty', 'Aucune feuille ne correspond.')); elSheets.append(li); }
+    if (!list.length){ const li = el('li'); li.append(el('p', 'empty', tr('Aucune feuille ne correspond.'))); elSheets.append(li); }
   }
   $('open-drawer').addEventListener('click', () => { elSearch.value = ''; renderDrawer(); drawer.hidden = false; });
   drawer.addEventListener('click', e => { if (e.target === drawer) drawer.hidden = true; });
   elSearch.addEventListener('input', renderDrawer);
   $('drawer-new').addEventListener('click', () => { drawer.hidden = true; newSheet(); });
+
+  /* ---------- Choix de la langue ---------- */
+  const langBox = $('lang-box');
+  function openLang(){
+    const box = $('menu-langs'); box.textContent = '';
+    LANG_ORDER.forEach(l => {
+      const b = el('button', 'lang-b' + (l === lang ? ' on' : ''));
+      b.append(el('span', null, LANGS[l]), el('span', null, l === lang ? '✓' : ''));
+      b.setAttribute('lang', l);
+      b.addEventListener('click', () => setLang(l));
+      box.append(b);
+    });
+    langBox.hidden = false;
+  }
+  function setLang(l){
+    langBox.hidden = true;
+    if (l === lang) return;
+    lang = l;
+    try { localStorage.setItem('calc-langue', l); } catch(x){}
+    setNumFormat(); applyStatic(); closeNote(); renderAll();
+    toast(tr('Langue changée'));
+  }
+  $('m-lang').addEventListener('click', openLang);
+  $('lang-cancel').addEventListener('click', () => { langBox.hidden = true; });
+  langBox.addEventListener('click', e => { if (e.target === langBox) langBox.hidden = true; });
 
   /* ---------- Clavier physique ---------- */
   const keymap = {'+':'k-add','-':'k-sub','*':'k-mul','x':'k-mul','/':'k-div','=':'k-eq','Enter':'k-eq',

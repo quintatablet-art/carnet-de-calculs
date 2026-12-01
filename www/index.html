@@ -78,6 +78,7 @@ button{font-family:inherit}
 .page-hint{font-size:13px; color:var(--muted); margin:0}
 .share-h{font:600 1.4rem var(--f-display); margin:0; overflow-wrap:anywhere}
 .tape .labwrap{align-self:center; display:flex; align-items:center; gap:6px; min-width:0; padding-left:8px}
+.ctime{font-size:12px; color:var(--muted); margin-top:8px}
 .tape .labwrap .lab{padding-left:0; min-width:0}
 .phchip{flex:none; background:var(--op); color:var(--op-fg); border:0; border-radius:999px; padding:3px 9px; font:600 13px var(--f-ui); cursor:pointer}
 .vphotos{display:grid; grid-template-columns:repeat(auto-fill, minmax(96px, 1fr)); gap:8px}
@@ -660,6 +661,18 @@ button{font-family:inherit}
   const pencil = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 17.25V21h3.75L17.8 9.94l-3.75-3.75L3 17.25zm17.7-10.2a1 1 0 0 0 0-1.42l-2.33-2.33a1 1 0 0 0-1.42 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>';
   const fit = ta => { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; };
 
+  // « aujourd'hui à 14:32 », « hier à 9:05 », « le 3 déc. à 18:10 » (année ajoutée si autre année)
+  function whenText(t){
+    const d = new Date(t), now = new Date();
+    const hm = d.toLocaleTimeString('fr-FR', {hour:'2-digit', minute:'2-digit'});
+    const day = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+    const diff = Math.round((day(now) - day(d)) / 86400000);
+    if (diff === 0) return 'aujourd’hui à ' + hm;
+    if (diff === 1) return 'hier à ' + hm;
+    const opts = {day:'numeric', month:'short'};
+    if (d.getFullYear() !== now.getFullYear()) opts.year = 'numeric';
+    return 'le ' + d.toLocaleDateString('fr-FR', opts) + ' à ' + hm;
+  }
   function entryEl(e, idx){
     const s = sheet();
     const wrap = el('div', 'entry'); wrap.dataset.id = e.id;
@@ -690,6 +703,8 @@ button{font-family:inherit}
     const lab = tape.querySelector('.lab') || el('span');
     row.append(tape, side);
     wrap.append(row);
+    // date et heure de création du calcul
+    if (e.t){ const ct = el('div', 'ctime', 'Créé ' + whenText(e.t)); ct.title = new Date(e.t).toLocaleString('fr-FR'); wrap.append(ct); }
     if (openEditId === e.id){
       const ed = el('div', 'edit');
       const inp = el('input', 'field'); inp.id = 'label-' + e.id; inp.type = 'text'; inp.value = e.label || '';
@@ -878,7 +893,7 @@ button{font-family:inherit}
       }
       lastId = editingId; editingId = null;
     } else {
-      const e = {id:newId(), type:'calc', expr, steps:[], value:r, label:draftLabel.trim()};
+      const e = {id:newId(), type:'calc', expr, steps:[], value:r, label:draftLabel.trim(), t:Date.now()};
       s.entries.push(e); lastId = e.id;
     }
     draftLabel = ''; tokens = []; cur = String(r); done = true; err = false; touch();

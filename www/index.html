@@ -77,6 +77,10 @@ button{font-family:inherit}
 .page-text::placeholder{color:var(--muted)}
 .page-hint{font-size:13px; color:var(--muted); margin:0}
 .share-h{font:600 1.4rem var(--f-display); margin:0; overflow-wrap:anywhere}
+.tape .hasmore{display:flex; align-items:center; gap:2px}
+.tape .hasmore .tx{overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0}
+.tape .more{flex:none; font-weight:700; padding:0 6px; border-radius:6px; color:var(--accent); cursor:pointer}
+.tape .more:hover{background:var(--op)}
 .tape .labwrap{align-self:center; display:flex; align-items:center; gap:6px; min-width:0; padding-left:8px}
 #note-bar{flex-wrap:wrap; row-gap:6px}
 .note-date{flex-basis:100%; font-size:12px; color:var(--muted); padding-left:4px}
@@ -562,8 +566,15 @@ button{font-family:inherit}
         c.classList.add('tapl'); c.dataset.lab = opts.id; c.dataset.k = kind; c.dataset.i = idx;
         c.setAttribute('role', 'button'); c.tabIndex = 0; c.setAttribute('aria-label', txt ? 'Modifier le texte : ' + txt : 'Ajouter un texte à ce nombre');
       }
+      if (txt) addMore(c, txt);
     }
     return c;
+  }
+  // « … » toujours affiché après un texte : il ouvre le texte en entier sur sa page
+  function addMore(c, txt){
+    c.textContent = ''; c.classList.add('hasmore');
+    const m = el('span', 'more', '…'); m.setAttribute('aria-label', 'Voir le texte en entier');
+    c.append(el('span', 'tx', txt), m);
   }
   function tapeEl(list, resText, opts){
     const g = el('div', 'tape');
@@ -588,6 +599,7 @@ button{font-family:inherit}
       if (opts && opts.id){
         if (!txt && opts.focus){ c.textContent = '+ note'; c.classList.add('ph'); }
         if (txt || opts.focus){ c.classList.add('tapl'); c.dataset.lab = opts.id; c.dataset.k = 'L'; c.dataset.i = 0; c.setAttribute('role', 'button'); c.tabIndex = 0; }
+        if (txt) addMore(c, txt);
       }
       // photos jointes : dans la partie texte, à côté de la note du résultat
       const np = (opts && opts.photos || []).length, media = opts && opts.media || [];
@@ -729,7 +741,7 @@ button{font-family:inherit}
       const ed = el('div', 'edit');
       const inp = el('input', 'field'); inp.id = 'label-' + e.id; inp.type = 'text'; inp.value = e.label || '';
       inp.placeholder = 'Note de ce calcul'; inp.setAttribute('aria-label', 'Note de ce calcul'); inp.autocomplete = 'off';
-      inp.addEventListener('input', () => { e.label = inp.value; stampNote(e, 'L', inp.value); lab.textContent = inp.value; touch(); });
+      inp.addEventListener('input', () => { e.label = inp.value; stampNote(e, 'L', inp.value); (lab.querySelector('.tx') || lab).textContent = inp.value; touch(); });
       const confirmLabel = () => { openEditId = null; renderRoll(); toast('Note enregistrée'); };
       inp.addEventListener('keydown', ev => { if (ev.key === 'Enter'){ ev.preventDefault(); confirmLabel(); } });
       const ok = el('button', 'btn primary', 'Valider');
@@ -1070,8 +1082,9 @@ button{font-family:inherit}
     const lb = ev.target.closest('.tapl');
     if (lb){
       const id = lb.dataset.lab, kind = lb.dataset.k, idx = +lb.dataset.i;
-      // texte coupé par « … » : on l'ouvre en entier sur une page à part
-      if (lb.scrollWidth > lb.clientWidth + 1){ openViewer(id, kind, idx); return; }
+      // « … » touché, ou texte coupé : on l'ouvre en entier sur une page à part
+      const tx = lb.querySelector('.tx') || lb;
+      if (ev.target.closest('.more') || tx.scrollWidth > tx.clientWidth + 1){ openViewer(id, kind, idx); return; }
       editLabel(id, kind, idx);
       return;
     }

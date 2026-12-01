@@ -687,6 +687,14 @@ button{font-family:inherit}
     if (d.getFullYear() !== now.getFullYear()) opts.year = 'numeric';
     return 'le ' + d.toLocaleDateString('fr-FR', opts) + ' à ' + hm;
   }
+  // Ligne de date d'une note ; pour une note écrite avant le suivi des dates, on le dit au lieu de ne rien afficher
+  function noteDateText(e, key, txt){
+    if (!txt || !String(txt).trim()) return '';
+    const w = (e.nt || {})[key];
+    if (w) return 'Note créée ' + whenText(w);
+    if (e.t) return 'Calcul créé ' + whenText(e.t) + ' (date de la note inconnue)';
+    return 'Date inconnue : note écrite avant la mise à jour';
+  }
   function entryEl(e, idx){
     const s = sheet();
     const wrap = el('div', 'entry'); wrap.dataset.id = e.id;
@@ -747,8 +755,8 @@ button{font-family:inherit}
       const voice = el('button', 'btn', 'Enregistrement vocal');
       voice.addEventListener('click', () => startVoice(e.id));
       // jour où la note a été écrite
-      const w = e.label && (e.nt || {}).L;
-      if (w) ed.append(el('div', 'note-date', 'Note créée ' + whenText(w)));
+      const w = noteDateText(e, 'L', e.label);
+      if (w) ed.append(el('div', 'note-date', w));
       ed.append(lrow, addB, photoB, capB, vPick, vRec, voice, reuse, del);
       wrap.append(ed);
     }
@@ -832,7 +840,7 @@ button{font-family:inherit}
     if (noteKey){
       const e = entryById(noteKey.id), key = noteKey.key;
       if (e) return {get:() => (e.nl && e.nl[key]) || '', set:v => { e.nl = e.nl || {}; if (v) e.nl[key] = v; else delete e.nl[key]; stampNote(e, key, v); touch(); },
-          when:() => (e.nt || {})[key],
+          date:() => noteDateText(e, key, (e.nl || {})[key]),
         ph:'Texte pour ce résultat (ex. Sous-total)', saved:'Texte du résultat enregistré'};
     }
     if (numEdit){
@@ -840,12 +848,12 @@ button{font-family:inherit}
       if (e){
         const key = numEdit.kind + numEdit.idx;
         return {get:() => (e.nl && e.nl[key]) || '', set:v => { e.nl = e.nl || {}; if (v) e.nl[key] = v; else delete e.nl[key]; stampNote(e, key, v); touch(); },
-          when:() => (e.nt || {})[key],
+          date:() => noteDateText(e, key, (e.nl || {})[key]),
           ph:'Texte pour ce nombre (ex. Largeur)', saved:'Texte du nombre enregistré'};
       }
     }
     const t = noteTarget();
-    if (t) return {get:() => t.label || '', set:v => { t.label = v; stampNote(t, 'L', v); touch(); }, when:() => (t.nt || {}).L, ph:'Note du calcul qui vient d’être fait', saved:'Note enregistrée'};
+    if (t) return {get:() => t.label || '', set:v => { t.label = v; stampNote(t, 'L', v); touch(); }, date:() => noteDateText(t, 'L', t.label), ph:'Note du calcul qui vient d’être fait', saved:'Note enregistrée'};
     return {get:() => draftLabel, set:v => { draftLabel = v; }, ph:'Note du prochain calcul (ex. Carrelage)', saved:'Note prête pour le prochain calcul'};
   }
   let noteSaved = '';
@@ -853,8 +861,8 @@ button{font-family:inherit}
     const ctx = noteCtx();
     noteInput.value = ctx.get(); noteInput.placeholder = ctx.ph; noteSaved = ctx.saved;
     // jour où la note a été écrite
-    const w = ctx.get() && ctx.when && ctx.when();
-    $('note-date').textContent = w ? 'Note créée ' + whenText(w) : '';
+    const w = ctx.date ? ctx.date() : '';
+    $('note-date').textContent = w;
     $('note-date').hidden = !w;
     noteMode = true; display.hidden = true; noteBar.hidden = false; noteInput.focus();
   }
@@ -1092,8 +1100,8 @@ button{font-family:inherit}
     const vt = $('viewer-text');
     vt.value = txt;
     viewing = {id, kind, idx};
-    const w = txt && (e.nt || {})[kind === 'L' ? 'L' : kind + idx];
-    $('viewer-date').textContent = w ? 'Note créée ' + whenText(w) : '';
+    const w = noteDateText(e, kind === 'L' ? 'L' : kind + idx, txt);
+    $('viewer-date').textContent = w;
     $('viewer-date').hidden = !w;
     renderViewerPhotos();
     viewer.hidden = false;

@@ -755,8 +755,9 @@ button{font-family:inherit}
       const voice = el('button', 'btn', 'Enregistrement vocal');
       voice.addEventListener('click', () => startVoice(e.id));
       // jour où la note a été écrite
-      const w = noteDateText(e, 'L', e.label);
-      if (w) ed.append(el('div', 'note-date', w));
+      // toujours une ligne de date, même sans note
+      const w = noteDateText(e, 'L', e.label) || (e.t ? 'Calcul créé ' + whenText(e.t) + ' · pas encore de note' : 'Date inconnue : calcul fait avant la mise à jour');
+      ed.append(el('div', 'note-date', w));
       ed.append(lrow, addB, photoB, capB, vPick, vRec, voice, reuse, del);
       wrap.append(ed);
     }

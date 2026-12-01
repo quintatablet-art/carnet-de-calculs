@@ -78,7 +78,9 @@ button{font-family:inherit}
 .page-hint{font-size:13px; color:var(--muted); margin:0}
 .share-h{font:600 1.4rem var(--f-display); margin:0; overflow-wrap:anywhere}
 .tape .labwrap{align-self:center; display:flex; align-items:center; gap:6px; min-width:0; padding-left:8px}
-.ctime{font-size:12px; color:var(--muted); margin-top:8px}
+#note-bar{flex-wrap:wrap; row-gap:6px}
+.note-date{flex-basis:100%; font-size:12px; color:var(--muted); padding-left:4px}
+.page-date{font-size:13px; color:var(--muted); margin-top:-8px}
 .tape .labwrap .lab{padding-left:0; min-width:0}
 .phchip{flex:none; background:var(--op); color:var(--op-fg); border:0; border-radius:999px; padding:3px 9px; font:600 13px var(--f-ui); cursor:pointer}
 .vphotos{display:grid; grid-template-columns:repeat(auto-fill, minmax(96px, 1fr)); gap:8px}
@@ -236,6 +238,7 @@ button{font-family:inherit}
     <button class="note-btn" id="note-btn">Note</button>
   </div>
   <div class="display" id="note-bar" hidden>
+    <div class="note-date" id="note-date" hidden></div>
     <input class="field" id="note-input" type="text"autocomplete="off" aria-label="Note du calcul">
     <button class="btn primary" id="note-ok">Valider</button>
   </div>
@@ -353,6 +356,7 @@ button{font-family:inherit}
       <button class="btn primary" id="viewer-edit">Enregistrer</button>
     </div>
     <div class="page-kind" id="viewer-kind"></div>
+    <div class="page-date" id="viewer-date" hidden></div>
     <div class="page-num" id="viewer-num"></div>
     <div class="page-calc" id="viewer-calc"></div>
     <textarea class="page-text" id="viewer-text" rows="6"aria-label="Texte" placeholder="Écrivez le texte de cette ligne…"></textarea>
@@ -635,11 +639,21 @@ button{font-family:inherit}
     return out;
   }
   function recalc(e){ const subs = subsOf(e); e.value = subs[subs.length - 1]; }
-  const snap = e => ({expr:e.expr, steps:JSON.parse(JSON.stringify(stepsOf(e))), value:e.value, nl:Object.assign({}, e.nl || {}), label:e.label || ''});
-  const restore = (e, st) => { e.expr = st.expr; e.steps = JSON.parse(JSON.stringify(st.steps)); e.value = st.value; e.nl = Object.assign({}, st.nl || {}); e.label = st.label || ''; };
+  const snap = e => ({expr:e.expr, steps:JSON.parse(JSON.stringify(stepsOf(e))), value:e.value, nl:Object.assign({}, e.nl || {}), nt:Object.assign({}, e.nt || {}), label:e.label || ''});
+  const restore = (e, st) => { e.expr = st.expr; e.steps = JSON.parse(JSON.stringify(st.steps)); e.value = st.value; e.nl = Object.assign({}, st.nl || {}); e.nt = Object.assign({}, st.nt || {}); e.label = st.label || ''; };
+  // Jour de création de chaque note : e.nt[clé] (clé 'L' = note du résultat, sinon celle du texte : 'e0', 's1'…)
+  function stampNote(e, key, v){
+    e.nt = e.nt || {};
+    if (v && String(v).trim()){ if (!e.nt[key]) e.nt[key] = Date.now(); }
+    else delete e.nt[key];
+  }
   // Après suppression d'un nombre, décale les textes des nombres suivants
   function shiftNl(e, kind, idx){
-    const nl = e.nl || {}, out = {};
+    e.nl = shiftMap(e.nl || {}, kind, idx);
+    if (e.nt) e.nt = shiftMap(e.nt, kind, idx);
+  }
+  function shiftMap(nl, kind, idx){
+    const out = {};
     Object.keys(nl).forEach(k => {
       const kk = k[0], i = +k.slice(1);
       if (kind === 'e' && kk === 'p'){
@@ -656,7 +670,7 @@ button{font-family:inherit}
       if (i === idx) return;
       out[kk + (i > idx ? i - (kind === 'e' ? 2 : 1) : i)] = nl[k];
     });
-    e.nl = out;
+    return out;
   }
   const pencil = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 17.25V21h3.75L17.8 9.94l-3.75-3.75L3 17.25zm17.7-10.2a1 1 0 0 0 0-1.42l-2.33-2.33a1 1 0 0 0-1.42 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>';
   const fit = ta => { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; };
@@ -703,13 +717,11 @@ button{font-family:inherit}
     const lab = tape.querySelector('.lab') || el('span');
     row.append(tape, side);
     wrap.append(row);
-    // date et heure de création du calcul
-    if (e.t){ const ct = el('div', 'ctime', 'Créé ' + whenText(e.t)); ct.title = new Date(e.t).toLocaleString('fr-FR'); wrap.append(ct); }
     if (openEditId === e.id){
       const ed = el('div', 'edit');
       const inp = el('input', 'field'); inp.id = 'label-' + e.id; inp.type = 'text'; inp.value = e.label || '';
       inp.placeholder = 'Note de ce calcul'; inp.setAttribute('aria-label', 'Note de ce calcul'); inp.autocomplete = 'off';
-      inp.addEventListener('input', () => { e.label = inp.value; lab.textContent = inp.value; touch(); });
+      inp.addEventListener('input', () => { e.label = inp.value; stampNote(e, 'L', inp.value); lab.textContent = inp.value; touch(); });
       const confirmLabel = () => { openEditId = null; renderRoll(); toast('Note enregistrée'); };
       inp.addEventListener('keydown', ev => { if (ev.key === 'Enter'){ ev.preventDefault(); confirmLabel(); } });
       const ok = el('button', 'btn primary', 'Valider');
@@ -816,25 +828,31 @@ button{font-family:inherit}
   function noteCtx(){
     if (noteKey){
       const e = entryById(noteKey.id), key = noteKey.key;
-      if (e) return {get:() => (e.nl && e.nl[key]) || '', set:v => { e.nl = e.nl || {}; if (v) e.nl[key] = v; else delete e.nl[key]; touch(); },
+      if (e) return {get:() => (e.nl && e.nl[key]) || '', set:v => { e.nl = e.nl || {}; if (v) e.nl[key] = v; else delete e.nl[key]; stampNote(e, key, v); touch(); },
+          when:() => (e.nt || {})[key],
         ph:'Texte pour ce résultat (ex. Sous-total)', saved:'Texte du résultat enregistré'};
     }
     if (numEdit){
       const e = entryById(numEdit.id);
       if (e){
         const key = numEdit.kind + numEdit.idx;
-        return {get:() => (e.nl && e.nl[key]) || '', set:v => { e.nl = e.nl || {}; if (v) e.nl[key] = v; else delete e.nl[key]; touch(); },
+        return {get:() => (e.nl && e.nl[key]) || '', set:v => { e.nl = e.nl || {}; if (v) e.nl[key] = v; else delete e.nl[key]; stampNote(e, key, v); touch(); },
+          when:() => (e.nt || {})[key],
           ph:'Texte pour ce nombre (ex. Largeur)', saved:'Texte du nombre enregistré'};
       }
     }
     const t = noteTarget();
-    if (t) return {get:() => t.label || '', set:v => { t.label = v; touch(); }, ph:'Note du calcul qui vient d’être fait', saved:'Note enregistrée'};
+    if (t) return {get:() => t.label || '', set:v => { t.label = v; stampNote(t, 'L', v); touch(); }, when:() => (t.nt || {}).L, ph:'Note du calcul qui vient d’être fait', saved:'Note enregistrée'};
     return {get:() => draftLabel, set:v => { draftLabel = v; }, ph:'Note du prochain calcul (ex. Carrelage)', saved:'Note prête pour le prochain calcul'};
   }
   let noteSaved = '';
   function openNote(){
     const ctx = noteCtx();
     noteInput.value = ctx.get(); noteInput.placeholder = ctx.ph; noteSaved = ctx.saved;
+    // jour où la note a été écrite
+    const w = ctx.get() && ctx.when && ctx.when();
+    $('note-date').textContent = w ? 'Note créée ' + whenText(w) : '';
+    $('note-date').hidden = !w;
     noteMode = true; display.hidden = true; noteBar.hidden = false; noteInput.focus();
   }
   function closeNote(){ noteMode = false; noteKey = null; noteBar.hidden = true; display.hidden = false; }
@@ -888,12 +906,13 @@ button{font-family:inherit}
       const e = s.entries.find(x => x.id === editingId);
       if (e){
         const before = snap(e);
-        e.expr = expr; if (draftLabel.trim()) e.label = draftLabel.trim();
+        e.expr = expr; if (draftLabel.trim()){ e.label = draftLabel.trim(); stampNote(e, 'L', e.label); }
         try { recalc(e); r = e.value; } catch(x){ restore(e, before); r = e.value; toast('Division par zéro impossible'); }
       }
       lastId = editingId; editingId = null;
     } else {
       const e = {id:newId(), type:'calc', expr, steps:[], value:r, label:draftLabel.trim(), t:Date.now()};
+      if (e.label) e.nt = {L:Date.now()};
       s.entries.push(e); lastId = e.id;
     }
     draftLabel = ''; tokens = []; cur = String(r); done = true; err = false; touch();
@@ -1070,6 +1089,9 @@ button{font-family:inherit}
     const vt = $('viewer-text');
     vt.value = txt;
     viewing = {id, kind, idx};
+    const w = txt && (e.nt || {})[kind === 'L' ? 'L' : kind + idx];
+    $('viewer-date').textContent = w ? 'Note créée ' + whenText(w) : '';
+    $('viewer-date').hidden = !w;
     renderViewerPhotos();
     viewer.hidden = false;
     vt.focus(); vt.setSelectionRange(vt.value.length, vt.value.length);
@@ -1097,6 +1119,7 @@ button{font-family:inherit}
     const v = viewing; if (!v) return;
     const e = entryById(v.id); if (!e) return;
     const val = $('viewer-text').value;
+    stampNote(e, v.kind === 'L' ? 'L' : v.kind + v.idx, val);
     if (v.kind === 'L') e.label = val;
     else { e.nl = e.nl || {}; if (val.trim()) e.nl[v.kind + v.idx] = val; else delete e.nl[v.kind + v.idx]; }
     touch();

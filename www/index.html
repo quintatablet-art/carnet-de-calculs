@@ -562,11 +562,10 @@ button{font-family:inherit}
     c.title = txt;
     if (opts && opts.id){
       if (!txt && (selected || opts.focus)){ c.textContent = '+ texte'; c.classList.add('ph'); }
-      if (txt || selected || opts.focus){
-        c.classList.add('tapl'); c.dataset.lab = opts.id; c.dataset.k = kind; c.dataset.i = idx;
-        c.setAttribute('role', 'button'); c.tabIndex = 0; c.setAttribute('aria-label', txt ? 'Modifier le texte : ' + txt : 'Ajouter un texte à ce nombre');
-      }
-      if (txt) addMore(c, txt);
+      // toutes les lignes d'un calcul enregistré se touchent et ont leurs « … », même sans texte
+      c.classList.add('tapl'); c.dataset.lab = opts.id; c.dataset.k = kind; c.dataset.i = idx;
+      c.setAttribute('role', 'button'); c.tabIndex = 0; c.setAttribute('aria-label', txt ? 'Modifier le texte : ' + txt : 'Ajouter un texte à ce nombre');
+      addMore(c, c.textContent);
     }
     return c;
   }
@@ -574,7 +573,8 @@ button{font-family:inherit}
   function addMore(c, txt){
     c.textContent = ''; c.classList.add('hasmore');
     const m = el('span', 'more', '…'); m.setAttribute('aria-label', 'Voir le texte en entier');
-    c.append(el('span', 'tx', txt), m);
+    if (txt) c.append(el('span', 'tx', txt));
+    c.append(m);
   }
   function tapeEl(list, resText, opts){
     const g = el('div', 'tape');
@@ -598,8 +598,8 @@ button{font-family:inherit}
       const c = el('span', 'lab', txt); c.title = txt;
       if (opts && opts.id){
         if (!txt && opts.focus){ c.textContent = '+ note'; c.classList.add('ph'); }
-        if (txt || opts.focus){ c.classList.add('tapl'); c.dataset.lab = opts.id; c.dataset.k = 'L'; c.dataset.i = 0; c.setAttribute('role', 'button'); c.tabIndex = 0; }
-        if (txt) addMore(c, txt);
+        c.classList.add('tapl'); c.dataset.lab = opts.id; c.dataset.k = 'L'; c.dataset.i = 0; c.setAttribute('role', 'button'); c.tabIndex = 0;
+        addMore(c, c.textContent);
       }
       // photos jointes : dans la partie texte, à côté de la note du résultat
       const np = (opts && opts.photos || []).length, media = opts && opts.media || [];

@@ -1,4 +1,4 @@
-# Fabrique les captures App Store (1320 x 2868) à partir de www/index.html.
+# Fabrique les captures App Store (1206 x 2622, iPhone 6,1 et 6,3 pouces) à partir de www/index.html.
 # Usage : python outils/faire-captures.py   (demande Edge et « pip install websockets »)
 import asyncio, base64, json, os, shutil, subprocess, tempfile, time, urllib.request
 import websockets
@@ -81,7 +81,7 @@ async def main():
                         return msg.get("result", {})
 
             await cmd("Page.enable")
-            await cmd("Emulation.setDeviceMetricsOverride", width=440, height=956, deviceScaleFactor=3, mobile=True)
+            await cmd("Emulation.setDeviceMetricsOverride", width=402, height=874, deviceScaleFactor=3, mobile=True)
             for nom, active, theme, action in SCENES:
                 etat = json.dumps({"activeId": active, "sheets": [A, B, C, D]}, ensure_ascii=False)
                 # marges de l'encoche et de la barre du bas, comme sur l'iPhone

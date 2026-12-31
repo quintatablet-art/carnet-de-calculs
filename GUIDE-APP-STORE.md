@@ -91,7 +91,7 @@ quel réglage manque (clé, certificat, profil ou identifiant différent entre l
 
 Dans App Store Connect → ton app → **version 1.0** :
 
-- **Captures d'écran** (iPhone 6,9 pouces) : les 5 images du dossier `captures-app-store`, dans l'ordre.
+- **Captures d'écran** (onglet « Aperçus d'app et captures d'écran », iPhone avec Dynamic Island, 1206 × 2622) : les 5 images du dossier `captures-app-store`, dans l'ordre.
   Pour les refaire : `python outils/faire-captures.py`.
 - **Sous-titre** (dans Informations sur l'app) : `Calculs, notes et feuilles`
 - **Texte promotionnel** :

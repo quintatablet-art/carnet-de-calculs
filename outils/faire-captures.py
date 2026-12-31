@@ -17,7 +17,7 @@ def calc(i, expr, value, label="", nl=None, steps=None):
 now = int(time.time() * 1000)
 J = 86400000
 A = {"id": "sA", "name": "Salle de bain", "t": now, "entries": [
-    calc("a1", "4.2 × 2.6 × 38.5", 420.42, "Carrelage mural", {"e0": "Longueur (m)", "e2": "Hauteur (m)", "e4": "Prix au m²", "p2": "Surface"}),
+    calc("a1", "4.2 × 2.6 × 38.5", 420.42, "Carrelage", {"e0": "Longueur (m)", "e2": "Hauteur (m)", "e4": "Prix au m²", "p2": "Surface"}),
     calc("a2", "189 + 245 + 79.9", 513.9, "Meuble vasque", {"e0": "Meuble", "e2": "Vasque", "e4": "Robinet"}),
     calc("a3", "950 + 600", 1850, "Plomberie", {"e0": "Pose", "e2": "Fournitures", "r0": "Devis", "s0": "Évacuation"}, [{"op": "+", "n": 300}]),
     {"id": "a4", "type": "text", "text": "Demander 2 devis avant de choisir."},
@@ -43,7 +43,9 @@ for feuille in (A, B, C, D):
 HAUT = "document.getElementById('roll').scrollTop=0;"
 SCENES = [
     ("1-feuille", "sA", "light", HAUT),
-    ("2-modifier-nombre", "sA", "light", HAUT + "document.querySelector('.n.tap[data-id=a1][data-k=e][data-i=\"4\"]').click();" + HAUT),
+    # un calcul court, qui tient en entier au-dessus du bandeau
+    ("2-modifier-nombre", "sB", "light", "document.querySelector('.n.tap[data-id=b2][data-k=e][data-i=\"0\"]').click();"
+     "requestAnimationFrame(()=>{var r=document.getElementById('roll'),e=document.querySelector('.entry[data-id=b2]');r.scrollTop+=e.getBoundingClientRect().top-r.getBoundingClientRect().top;});"),
     ("3-budget-sombre", "sB", "dark", HAUT),
     ("4-feuilles", "sA", "light", HAUT + "document.getElementById('open-drawer').click();"),
     ("5-image-feuille", "sA", "light", "document.getElementById('m-capture').click();"),

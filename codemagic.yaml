@@ -2,7 +2,7 @@
 # Deux recettes :
 # - « Essai (sans compte Apple) » : vérifie que l'app se construit, sans signature ni envoi. Utilisable tout de suite.
 # - « Carnet de calculs - App Store » : fabrique, signe et envoie sur App Store Connect (TestFlight).
-#   Avant de la lancer, remplir les 2 lignes marquées « À REMPLIR ».
+#   Il faut d'abord la clé « Cle App Store » et la signature dans Codemagic (voir GUIDE-APP-STORE.md).
 
 definitions:
   scripts:
@@ -76,7 +76,7 @@ workflows:
     instance_type: mac_mini_m2
     max_build_duration: 60
     integrations:
-      app_store_connect: Cle App Store        # À REMPLIR si besoin : le nom donné à la clé API dans Codemagic
+      app_store_connect: Cle App Store        # le nom donné à la clé API dans Codemagic
     environment:
       ios_signing:
         distribution_type: app_store
@@ -84,7 +84,7 @@ workflows:
       vars:
         XCODE_WORKSPACE: ios/App/App.xcworkspace
         XCODE_SCHEME: App
-        APP_STORE_APPLE_ID: 0000000000        # À REMPLIR : « Apple ID » de l'app (App Store Connect > Informations sur l'app)
+        APP_STORE_APPLE_ID: "6854659455"      # « Identifiant Apple » de l'app dans App Store Connect
       node: 20
       xcode: latest
       cocoapods: default
@@ -109,4 +109,4 @@ workflows:
     publishing:
       app_store_connect:
         auth: integration
-        submit_to_testflight: true
+        submit_to_testflight: false   # le build arrive quand même dans TestFlight ; « true » = vérification Apple pour testeurs externes

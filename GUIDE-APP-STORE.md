@@ -91,26 +91,57 @@ quel réglage manque (clé, certificat, profil ou identifiant différent entre l
 
 Dans App Store Connect → ton app → **version 1.0** :
 
-- **Captures d'écran** : fais-les sur ton iPhone dans l'app TestFlight (bouton latéral + volume haut).
-  Apple demande des captures d'iPhone grand format (6,9 ou 6,5 pouces) ; si ton iPhone est plus
-  petit, App Store Connect indique les tailles acceptées.
-- **Texte promotionnel / description** (proposition) :
+- **Captures d'écran** (iPhone 6,9 pouces) : les 5 images du dossier `captures-app-store`, dans l'ordre.
+  Pour les refaire : `python outils/faire-captures.py`.
+- **Sous-titre** (dans Informations sur l'app) : `Calculs, notes et feuilles`
+- **Texte promotionnel** :
 
-  > Carnet de calculs pose vos calculs en colonne, comme sur un ruban de papier.
-  > Chaque nombre peut recevoir sa propre note, chaque résultat reste visible,
-  > et vous pouvez continuer un calcul après le résultat (+ 300, × 2…).
-  > Rangez vos calculs dans des feuilles (travaux, courses, budget), modifiez un nombre
-  > et tout se recalcule, puis partagez la feuille par message.
-  > Tout reste sur votre téléphone : pas de compte, pas de publicité, aucune donnée collectée.
+  > Posez vos calculs en colonne, notez à quoi sert chaque nombre et gardez tout dans des feuilles : travaux, budget, courses, voyages.
 
-- **Mots-clés** : `calculatrice,ruban,calcul,notes,budget,devis,addition,feuille`
+- **Description** :
+
+  > Carnet de calculs pose vos calculs en colonne, comme sur un ruban de papier, et garde tout ce que vous avez compté.
+  >
+  > CALCULEZ ET ANNOTEZ
+  > • Une note pour chaque nombre, chaque sous-total et chaque résultat
+  > • Continuez après le résultat : + 300, × 2…
+  > • Touchez un nombre pour le changer : tout se recalcule
+  >
+  > RANGEZ
+  > • Des feuilles pour vos travaux, votre budget, vos courses ou vos voyages
+  > • Le total de chaque feuille, et une recherche par note ou par nombre
+  > • La date de chaque note
+  >
+  > AJOUTEZ DES SOUVENIRS
+  > • Photos, vidéos et enregistrements vocaux joints à un calcul
+  >
+  > PARTAGEZ
+  > • Envoyez une feuille en texte, ou en image claire et lisible
+  >
+  > Mode clair et mode sombre. Six langues : français, anglais, espagnol, portugais, allemand, italien.
+  >
+  > Fonctionne sans internet et sans compte. Pas de publicité, aucune donnée collectée : tout reste sur votre iPhone.
+
+- **Mots-clés** : `calculatrice,ruban,calcul,budget,devis,addition,travaux,courses,compta,total,photo,mémo`
+- **URL d'assistance** : `https://quintatablet-art.github.io/carnet-de-calculs/assistance.html`
+- **URL de confidentialité** (dans Confidentialité de l'app) : `https://quintatablet-art.github.io/carnet-de-calculs/confidentialite.html`
+- **Version** : 1.0
+- **Copyright** : l'année et le nom du titulaire du compte
 - **Catégorie** : Utilitaires (secondaire : Productivité)
-- **URL de confidentialité** : l'adresse de l'étape 2
-- **Confidentialité de l'app** → « Aucune donnée collectée »
-- **Classification par âge** : répondre « Non » partout → 4+
-- **Prix** : Gratuit
-- **Build** : choisis celui envoyé par Codemagic
-- **Envoyer pour vérification**. Réponse d'Apple en général sous 1 à 3 jours.
+- **Confidentialité de l'app** → « Non, nous ne collectons aucune donnée »
+- **Classification par âge** : répondre selon l'app (aucun contenu sensible, pas de réseau social, pas de rencontres, pas de partage de position)
+- **Prix** : Gratuit. **Disponibilité** : décocher la Chine continentale (elle demande des documents en plus)
+- **Statut de commerçant (UE)** : à déclarer par le titulaire du compte. À revoir avant d'ajouter le Pro payant
+- **Build** : le dernier envoyé par Codemagic
+- **Connexion requise** : décocher (l'app n'a pas de compte)
+- **Notes pour la vérification** :
+
+  > L'app ne demande aucun compte. Tout est enregistré sur l'appareil, sans serveur.
+  > Pour essayer : taper 12 × 4 puis =. Toucher « + Ajouter une note » pour annoter, toucher un nombre pour le modifier.
+  > Le crayon à droite d'un calcul permet de joindre une photo, une vidéo ou un enregistrement vocal (appareil photo, photos et micro ne servent qu'à cela).
+  > Le menu ⋮ permet de partager la feuille en texte ou en image, et de changer de langue.
+
+- **Ajouter pour vérification**, puis **Envoyer**. Réponse d'Apple en général sous 1 à 3 jours, plus pendant les fêtes.
 
 ### Si Apple refuse
 

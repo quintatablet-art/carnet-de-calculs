@@ -8,11 +8,11 @@
     "assets": "capacitor-assets generate --ios --iconBackgroundColor '#2F55E0' --splashBackgroundColor '#EEF1F6' --splashBackgroundColorDark '#0F1420'"
   },
   "dependencies": {
-    "@capacitor/core": "6.1.2",
-    "@capacitor/ios": "6.1.2"
+    "@capacitor/core": "8.7.2",
+    "@capacitor/ios": "8.7.2"
   },
   "devDependencies": {
     "@capacitor/assets": "3.0.5",
-    "@capacitor/cli": "6.1.2"
+    "@capacitor/cli": "8.7.2"
   }
 }

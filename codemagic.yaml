@@ -1,6 +1,6 @@
 # Fabrication de l'app iPhone sur les Mac de Codemagic.
 # Deux recettes :
-# - « Essai (sans compte Apple) » : vérifie que l'app se construit, sans signature ni envoi. Utilisable tout de suite.
+# - « Essai (sans compte Apple) » : vérifie que l'app se construit et s'ouvre, sans signature ni envoi. Utilisable tout de suite.
 # - « Carnet de calculs - App Store » : fabrique, signe et envoie sur App Store Connect (TestFlight).
 #   Il faut d'abord la clé « Cle App Store » et la signature dans Codemagic (voir GUIDE-APP-STORE.md).
 
@@ -13,7 +13,7 @@ definitions:
       name: Créer le projet iPhone
       script: |
         set -e
-        if [ ! -d ios ]; then npx cap add ios; fi
+        if [ ! -d ios ]; then npx cap add ios --packagemanager CocoaPods; fi
     - &images
       name: Icône et écran de démarrage
       script: npm run assets
@@ -35,6 +35,11 @@ definitions:
         # iPhone seulement (pas d'iPad) : Apple ne demandera pas de captures d'écran d'iPad
         sed -i '' 's/TARGETED_DEVICE_FAMILY = "1,2";/TARGETED_DEVICE_FAMILY = 1;/g' ios/App/App.xcodeproj/project.pbxproj
         PLIST=ios/App/App/Info.plist
+        # Xcode 27 : sans « scènes », l'app se ferme dès l'ouverture. Capacitor 8.5+ les fournit, on vérifie qu'elles sont là.
+        grep -q UIApplicationSceneManifest "$PLIST"
+        test -f ios/App/App/SceneDelegate.swift
+        # cette clé ferait créer une deuxième page invisible (conseil de la documentation de Capacitor)
+        /usr/libexec/PlistBuddy -c "Delete :UIApplicationSceneManifest:UISceneConfigurations:UIWindowSceneSessionRoleApplication:0:UISceneStoryboardFile" "$PLIST" || true
         /usr/libexec/PlistBuddy -c "Set :CFBundleDevelopmentRegion fr" "$PLIST" || true
         /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName Carnet de calculs" "$PLIST" || /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string Carnet de calculs" "$PLIST"
         /usr/libexec/PlistBuddy -c "Add :ITSAppUsesNonExemptEncryption bool false" "$PLIST" || true
@@ -43,10 +48,33 @@ definitions:
         /usr/libexec/PlistBuddy -c "Add :CFBundleLocalizations array" "$PLIST"
         for L in fr en es pt de it; do /usr/libexec/PlistBuddy -c "Add :CFBundleLocalizations: string $L" "$PLIST"; done
         # Photos jointes aux calculs et images des calculs : messages demandés par Apple (sinon l'app se ferme)
-        /usr/libexec/PlistBuddy -c "Add :NSCameraUsageDescription string Pour prendre une photo et la joindre à un calcul." "$PLIST" || true
-        /usr/libexec/PlistBuddy -c "Add :NSPhotoLibraryUsageDescription string Pour choisir une photo et la joindre à un calcul." "$PLIST" || true
-        /usr/libexec/PlistBuddy -c "Add :NSMicrophoneUsageDescription string Pour enregistrer un message vocal ou le son d'une vidéo et le joindre à un calcul." "$PLIST" || true
-        /usr/libexec/PlistBuddy -c "Add :NSPhotoLibraryAddUsageDescription string Pour enregistrer l'image d'un calcul dans vos photos." "$PLIST" || true
+        # (plutil et pas PlistBuddy, qui lit mal les apostrophes)
+        plutil -replace NSCameraUsageDescription -string "Pour prendre une photo et la joindre à un calcul." "$PLIST"
+        plutil -replace NSPhotoLibraryUsageDescription -string "Pour choisir une photo et la joindre à un calcul." "$PLIST"
+        plutil -replace NSMicrophoneUsageDescription -string "Pour enregistrer un message vocal ou le son d'une vidéo et le joindre à un calcul." "$PLIST"
+        plutil -replace NSPhotoLibraryAddUsageDescription -string "Pour enregistrer l'image d'un calcul dans vos photos." "$PLIST"
+    - &ouverture
+      name: Ouvrir l'app sur un iPhone simulé
+      script: |
+        set -e
+        xcodebuild -workspace ios/App/App.xcworkspace -scheme App -configuration Release \
+          -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/essai \
+          CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO -quiet build
+        APP=$(find /tmp/essai/Build/Products -maxdepth 2 -name App.app | head -1)
+        SIM=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(sorted((k,x["udid"]) for k,v in d.items() if "iOS" in k for x in v if x["name"].startswith("iPhone"))[-1][1])')
+        xcrun simctl boot "$SIM" || true
+        xcrun simctl bootstatus "$SIM" -b
+        xcrun simctl install "$SIM" "$APP"
+        PID=$(xcrun simctl launch "$SIM" com.carnetdecalculs.app | awk '{print $NF}')
+        sleep 20
+        xcrun simctl io "$SIM" screenshot essai-ouverture.png
+        if ! ps -p "$PID" > /dev/null; then
+          echo "ERREUR : l'app s'est fermée toute seule après l'ouverture. Rapport :"
+          find ~/Library/Logs/DiagnosticReports -name 'App*' -exec head -c 6000 {} \;
+          exit 1
+        fi
+        xcrun simctl shutdown "$SIM" || true
+        echo "L'app s'ouvre et reste ouverte."
 
 workflows:
   ios-essai:
@@ -54,7 +82,7 @@ workflows:
     instance_type: mac_mini_m2
     max_build_duration: 45
     environment:
-      node: 20
+      node: 22
       xcode: latest
       cocoapods: default
     scripts:
@@ -63,13 +91,9 @@ workflows:
       - *images
       - *copie
       - *reglages
-      - name: Construire l'app (simulateur, sans signature)
-        script: |
-          set -e
-          xcodebuild -workspace ios/App/App.xcworkspace -scheme App -configuration Release \
-            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
-            CODE_SIGNING_ALLOWED=NO -quiet build
-          echo "L'app se construit correctement."
+      - *ouverture
+    artifacts:
+      - essai-ouverture.png
 
   ios-app-store:
     name: Carnet de calculs - App Store
@@ -85,7 +109,7 @@ workflows:
         XCODE_WORKSPACE: ios/App/App.xcworkspace
         XCODE_SCHEME: App
         APP_STORE_APPLE_ID: "6854659455"      # « Identifiant Apple » de l'app dans App Store Connect
-      node: 20
+      node: 22
       xcode: latest
       cocoapods: default
     scripts:
@@ -94,6 +118,7 @@ workflows:
       - *images
       - *copie
       - *reglages
+      - *ouverture
       - name: Signature Apple
         script: xcode-project use-profiles
       - name: Numéro de version
@@ -106,6 +131,7 @@ workflows:
         script: xcode-project build-ipa --workspace "$XCODE_WORKSPACE" --scheme "$XCODE_SCHEME"
     artifacts:
       - build/ios/ipa/*.ipa
+      - essai-ouverture.png
     publishing:
       app_store_connect:
         auth: integration

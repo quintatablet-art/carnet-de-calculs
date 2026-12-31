@@ -913,10 +913,11 @@ button{font-family:inherit}
   let noteKey = null; // {id, key} : texte d'un résultat intermédiaire
   function noteCtx(){
     if (noteKey){
-      const e = entryById(noteKey.id), key = noteKey.key;
+      const e = entryById(noteKey.id), key = noteKey.key, isNum = key[0] === 'e' || key[0] === 's';
       if (e) return {get:() => (e.nl && e.nl[key]) || '', set:v => { e.nl = e.nl || {}; if (v) e.nl[key] = v; else delete e.nl[key]; stampNote(e, key, v); touch(); },
           date:() => noteDateText(e, key, (e.nl || {})[key]),
-        ph:tr('Texte pour ce résultat (ex. Sous-total)'), saved:tr('Texte du résultat enregistré')};
+        ph:isNum ? tr('Texte pour ce nombre (ex. Largeur)') : tr('Texte pour ce résultat (ex. Sous-total)'),
+        saved:isNum ? tr('Texte du nombre enregistré') : tr('Texte du résultat enregistré')};
     }
     if (numEdit){
       const e = entryById(numEdit.id);
@@ -1216,16 +1217,16 @@ button{font-family:inherit}
 
   function editLabel(id, kind, idx){
     {
-      if (kind === 'e' || kind === 's'){
-        if (!(numEdit && numEdit.id === id && numEdit.kind === kind && numEdit.idx === idx)) startNum(id, kind, idx);
-        openNote();
-      } else {
+      // Le texte ne touche jamais au nombre : pour changer un nombre, on touche le nombre.
+      // Seule exception : la ligne qu'on est en train d'ajouter, qui disparaîtrait si on la fermait vide.
+      if (numEdit && numEdit.added && numEdit.id === id && numEdit.kind === kind && numEdit.idx === idx) openNote();
+      else {
         if (numEdit) finishNum(true);
         const e = entryById(id); if (!e) return;
         closeNote();
         if (kind === 'L'){ tokens = []; cur = String(e.value); done = true; err = false; lastId = id; editingId = null; }
         renderAll();
-        if (kind === 'r' || kind === 'p') noteKey = {id, key:kind + idx};
+        if (kind !== 'L') noteKey = {id, key:kind + idx};
         openNote();
       }
       renderDisplay();
